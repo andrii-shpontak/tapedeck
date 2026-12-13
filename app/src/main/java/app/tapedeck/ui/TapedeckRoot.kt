@@ -142,7 +142,9 @@ fun TapedeckRoot(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                     bookId = entry.arguments?.getLong(Routes.BOOK_ID_ARG) ?: 0L,
                     prefillUrl = entry.arguments?.getString(Routes.URL_ARG),
                     onBack = dropUnlessResumed { nav.popBackStack() },
-                    onDeleted = { nav.popBackStack() },
+                    onDeleted = {
+                        if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
+                    },
                 )
             }
             composable(Routes.SHARE, arguments = listOf(urlArgument)) { entry ->

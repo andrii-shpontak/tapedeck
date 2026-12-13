@@ -3,9 +3,9 @@ package app.tapedeck.storage
 data class Rename(val id: Long, val from: String, val temp: String, val to: String)
 
 object Naming {
-    const val AUDIOBOOKS_DIR = "Audiobooks"
-    const val MUSIC_DIR = "Music"
-    const val VIDEO_DIR = "Video"
+    const val AUDIOBOOKS_DIR = "audiobooks"
+    const val MUSIC_DIR = "music"
+    const val VIDEO_DIR = "video"
     const val FALLBACK_NAME = "без назви"
     const val MAX_NAME_LENGTH = 120
 

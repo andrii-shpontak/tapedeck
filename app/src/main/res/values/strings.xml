@@ -9,6 +9,7 @@
     <string name="action_back">Назад</string>
 
     <string name="action_cancel">Скасувати</string>
+    <string name="action_ok">OK</string>
     <string name="action_save">Зберегти</string>
     <string name="action_create">Створити</string>
     <string name="action_delete">Видалити</string>
@@ -115,6 +116,11 @@
     <string name="settings_up_to_date">Уже встановлено останню версію</string>
     <string name="settings_update_failed">Не вдалося оновити: %1$s</string>
     <string name="settings_update_blocked">Оновлення недоступне, поки йде завантаження.</string>
+    <string name="settings_mobile_warning">Попереджати про мобільний інтернет</string>
+    <string name="settings_mobile_warning_hint">Питати перед завантаженням, якщо немає Wi-Fi</string>
+    <string name="mobile_data_title">Мобільний інтернет</string>
+    <string name="mobile_data_text">Ви не підключені до Wi-Fi. Завантаження витрачатиме мобільний трафік.</string>
+    <string name="mobile_data_dont_show">Більше не показувати</string>
     <string name="settings_hint">Якщо YouTube перестав качати — оновіть yt-dlp.</string>
     <string name="settings_about">Про Tapedeck</string>
     <string name="settings_license">Tapedeck — вільна програма під ліцензією GNU GPL v3.0. Ви можете поширювати й змінювати її на умовах цієї ліцензії. Програма надається «як є», без жодних гарантій.</string>

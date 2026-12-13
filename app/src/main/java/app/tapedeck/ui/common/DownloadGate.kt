@@ -3,21 +3,43 @@ package app.tapedeck.ui.common
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tapedeck.R
+import app.tapedeck.TapedeckApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private const val PREFS = "tapedeck_ui"
+private const val PREFS = TapedeckApp.UI_PREFS
 private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
 
 private fun Context.needsNotificationPrompt(): Boolean {
@@ -28,6 +50,15 @@ private fun Context.needsNotificationPrompt(): Boolean {
     return !getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_NOTIFICATIONS_ASKED, false)
 }
 
+private fun Context.onCellularOnly(): Boolean {
+    val manager = getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = manager.activeNetwork ?: return false
+    val caps = manager.getNetworkCapabilities(network) ?: return false
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+        !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+        !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+}
+
 class DownloadGateHolder : ViewModel() {
     var pending: (() -> Unit)? = null
 }
@@ -35,7 +66,8 @@ class DownloadGateHolder : ViewModel() {
 @Composable
 fun rememberDownloadGate(snackbar: SnackbarHostState): (() -> Unit) -> Unit {
     val context = LocalContext.current
-    val storage = context.tapedeckApp.storage
+    val app = context.tapedeckApp
+    val storage = app.storage
     val scope = rememberCoroutineScope()
     val holder = viewModel<DownloadGateHolder>()
 
@@ -49,9 +81,21 @@ fun rememberDownloadGate(snackbar: SnackbarHostState): (() -> Unit) -> Unit {
         if (action != null) action() else showMessage(lostMessageRes)
     }
 
+    var showMobileDialog by rememberSaveable { mutableStateOf(false) }
+    var dontShowAgain by rememberSaveable { mutableStateOf(false) }
+
+    val checkNetwork: () -> Unit = {
+        if (app.warnMobileData.value && context.onCellularOnly()) {
+            dontShowAgain = false
+            showMobileDialog = true
+        } else {
+            finish(R.string.download_press_again)
+        }
+    }
+
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { finish(R.string.download_press_again) }
+    ) { checkNetwork() }
 
     val proceed: () -> Unit = {
         if (context.needsNotificationPrompt()) {
@@ -61,7 +105,7 @@ fun rememberDownloadGate(snackbar: SnackbarHostState): (() -> Unit) -> Unit {
                 .apply()
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            finish(R.string.download_press_again)
+            checkNetwork()
         }
     }
 
@@ -89,6 +133,48 @@ fun rememberDownloadGate(snackbar: SnackbarHostState): (() -> Unit) -> Unit {
                 }
             }
         }
+    }
+
+    if (showMobileDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showMobileDialog = false
+                holder.pending = null
+            },
+            title = { Text(stringResource(R.string.mobile_data_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.mobile_data_text))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().toggleable(
+                            value = dontShowAgain,
+                            role = Role.Checkbox,
+                            onValueChange = { dontShowAgain = it },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = dontShowAgain, onCheckedChange = null)
+                        Text(
+                            text = stringResource(R.string.mobile_data_dont_show),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showMobileDialog = false
+                    if (dontShowAgain) app.setWarnMobileData(false)
+                    finish(R.string.download_press_again)
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showMobileDialog = false
+                    holder.pending = null
+                }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 
     return { action ->
