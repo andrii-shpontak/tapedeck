@@ -60,7 +60,11 @@ GitHub when you ask it to update yt-dlp.
 
 ## Install
 
-1. Download the APK for your phone from [Releases](../../releases). Most phones today need `arm64-v8a`.
+**[Download the latest APK](https://github.com/andrii-shpontak/tapedeck/releases/latest/download/tapedeck-arm64-v8a.apk)**
+(`arm64-v8a`, fits almost every phone today). The `x86_64` build for emulators and all versions are on the
+[Releases](https://github.com/andrii-shpontak/tapedeck/releases) page.
+
+1. Download the APK on the phone with the link above.
 2. Open the file on the phone and allow installing from this source when Android asks.
 3. On first download, choose the folder where books, music and videos should go.
 
@@ -70,8 +74,12 @@ Requirements: JDK 17 or newer, and the Android SDK with platform 36.
 
 ```bash
 ./gradlew assembleDebug        # APKs in app/build/outputs/apk/debug/
+./gradlew assembleRelease      # APKs in app/build/outputs/apk/release/
 ./gradlew testDebugUnitTest    # unit tests
 ```
+
+`assembleRelease` signs the APKs when `~/.gradle/gradle.properties` defines `TAPEDECK_STORE_FILE`,
+`TAPEDECK_STORE_PASSWORD`, `TAPEDECK_KEY_ALIAS` and `TAPEDECK_KEY_PASSWORD`; without them it builds unsigned APKs.
 
 ## Responsible use
 
