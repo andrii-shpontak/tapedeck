@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tapedeck</string>
+
+    <string name="nav_books">Книги</string>
+    <string name="nav_music">Музика</string>
+    <string name="nav_video">Відео</string>
+    <string name="action_settings">Налаштування</string>
+    <string name="action_back">Назад</string>
+
+    <string name="action_cancel">Скасувати</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_create">Створити</string>
+    <string name="action_delete">Видалити</string>
+    <string name="action_edit">Редагувати</string>
+    <string name="action_close">Закрити</string>
+    <string name="action_find">Знайти</string>
+    <string name="action_download">Скачати</string>
+    <string name="action_retry">Повторити</string>
+    <string name="action_paste">Вставити з буфера</string>
+    <string name="action_move_up">Вгору</string>
+    <string name="action_move_down">Вниз</string>
+    <string name="action_cancel_download">Скасувати завантаження</string>
+    <string name="action_remove_from_list">Прибрати зі списку</string>
+    <string name="action_more">Ще</string>
+
+    <string name="field_url">Посилання</string>
+    <string name="field_name">Назва</string>
+    <string name="field_artist_optional">Виконавець (необов’язково)</string>
+    <string name="field_author_optional">Автор (необов’язково)</string>
+    <string name="field_folder_optional">Тека (необов’язково)</string>
+
+    <string name="status_draft">Не скачано</string>
+    <string name="status_queued">У черзі</string>
+    <string name="status_running">Качається</string>
+    <string name="status_done">Готово</string>
+    <string name="status_failed">Помилка</string>
+    <string name="status_cancelled">Скасовано</string>
+    <string name="progress_percent">%1$d%%</string>
+    <string name="progress_percent_eta">%1$d%% · ще %2$s</string>
+
+    <string name="books_empty">Поки що немає жодної книги</string>
+    <string name="books_new">Нова книга</string>
+    <string name="books_parts_done">%1$d/%2$d частин готово</string>
+    <string name="book_state_downloading">Качається</string>
+    <string name="book_state_errors">Є помилки</string>
+    <string name="book_state_done">Готово</string>
+    <string name="book_state_empty">Порожньо</string>
+    <string name="book_state_pending">Не скачано</string>
+    <string name="new_book_title">Нова книга</string>
+    <string name="edit_book_title">Редагувати книгу</string>
+    <string name="book_menu_delete">Видалити книгу</string>
+    <string name="delete_book_title">Видалити книгу?</string>
+    <string name="delete_book_message">Книгу «%1$s» і всі її частини буде видалено зі списку.</string>
+    <string name="delete_book_files">Видалити також файли</string>
+
+    <string name="book_add_part">Додати частину</string>
+    <string name="book_add_part_button">Додати</string>
+    <string name="book_probing">Перевіряю посилання…</string>
+    <string name="book_parts_empty">У книзі ще немає частин. Додайте перше посилання.</string>
+    <string name="part_number">%1$d.</string>
+    <string name="part_rename_title">Назва частини</string>
+    <string name="part_delete_title">Видалити частину?</string>
+    <string name="part_delete_message">Частину «%1$s» буде видалено зі списку. Скачаний файл теж буде видалено.</string>
+    <string name="part_delete_message_no_file">Частину «%1$s» буде видалено зі списку.</string>
+    <string name="book_download_n">Скачати (%1$d)</string>
+    <string name="book_retry_failed">Повторити невдалі</string>
+    <string name="book_queued_n">Додано до черги: %1$d</string>
+    <string name="book_nothing_to_download">Немає що скачувати</string>
+
+    <string name="playlist_review_title">Плейлист</string>
+    <string name="playlist_title_format">Плейлист: %1$s</string>
+    <string name="playlist_add_selected">Додати вибрані (%1$d)</string>
+    <string name="playlist_select_all">Вибрати все</string>
+    <string name="playlist_entries_count">Відео: %1$d</string>
+
+    <string name="probe_failed_detail">%1$s: %2$s</string>
+    <string name="invalid_url">Це не схоже на посилання</string>
+
+    <string name="music_find">Знайти</string>
+    <string name="music_download_selected">Скачати вибрані (%1$d)</string>
+    <string name="music_list_title">Завантаження</string>
+    <string name="music_empty">Поки що нічого не скачано</string>
+    <string name="music_queued_n">Додано до черги: %1$d</string>
+
+    <string name="video_quality_label">Якість</string>
+    <string name="video_quality_best">Найкраща</string>
+    <string name="video_quality_height">%1$dp</string>
+    <string name="video_quality_audio">Тільки звук (mp3)</string>
+    <string name="video_playlist_added">Це плейлист — додано всі %1$d відео</string>
+    <string name="video_playlist_found">Це плейлист — %1$d відео</string>
+    <string name="video_download_all">Скачати всі (%1$d)</string>
+    <string name="video_queued_n">Додано до черги: %1$d</string>
+    <string name="video_list_title">Завантаження</string>
+    <string name="video_empty">Поки що нічого не скачано</string>
+
+    <string name="share_title">Що зробити з посиланням?</string>
+    <string name="share_add_to_book">Додати до книги</string>
+    <string name="share_new_book">Нова книга…</string>
+    <string name="share_music">Музика</string>
+    <string name="share_video">Відео</string>
+    <string name="share_no_url">У тексті не знайдено посилання</string>
+
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_folder">Тека для завантажень</string>
+    <string name="settings_folder_none">Не вибрано</string>
+    <string name="settings_folder_change">Змінити</string>
+    <string name="settings_folder_choose">Обрати</string>
+    <string name="settings_ytdlp">yt-dlp</string>
+    <string name="settings_ytdlp_version">Версія: %1$s</string>
+    <string name="settings_version_unknown">невідома</string>
+    <string name="settings_update">Оновити yt-dlp</string>
+    <string name="settings_updating">Оновлюю…</string>
+    <string name="settings_updated">Оновлено до версії %1$s</string>
+    <string name="settings_up_to_date">Уже встановлено останню версію</string>
+    <string name="settings_update_failed">Не вдалося оновити: %1$s</string>
+    <string name="settings_update_blocked">Оновлення недоступне, поки йде завантаження.</string>
+    <string name="settings_hint">Якщо YouTube перестав качати — оновіть yt-dlp.</string>
+    <string name="settings_about">Про Tapedeck</string>
+    <string name="settings_license">Tapedeck — вільна програма під ліцензією GNU GPL v3.0. Ви можете поширювати й змінювати її на умовах цієї ліцензії. Програма надається «як є», без жодних гарантій.</string>
+    <string name="settings_source">Вихідний код і ліцензії</string>
+    <string name="source_url" translatable="false">https://github.com/andrii-shpontak/tapedeck</string>
+    <string name="settings_engine_failed">Рушій yt-dlp не запустився: %1$s</string>
+
+    <string name="storage_pick_needed">Спершу оберіть теку для завантажень</string>
+    <string name="storage_lost">Доступ до теки втрачено — оберіть її знову</string>
+    <string name="storage_picked_retry">Теку обрано — натисніть ще раз</string>
+    <string name="download_press_again">Натисніть ще раз</string>
+
+    <string name="notification_channel_name">Завантаження</string>
+    <string name="notification_waiting">Готуюсь до завантаження…</string>
+</resources>

@@ -1,0 +1,65 @@
+package app.tapedeck
+
+import android.app.Application
+import androidx.room.Room
+import app.tapedeck.data.AppDatabase
+import app.tapedeck.data.Repository
+import app.tapedeck.engine.YtDlp
+import app.tapedeck.storage.Storage
+import app.tapedeck.work.Scheduler
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class TapedeckApp : Application() {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val engineFailureState = MutableStateFlow<String?>(null)
+
+    lateinit var database: AppDatabase
+        private set
+    lateinit var storage: Storage
+        private set
+    lateinit var ytDlp: YtDlp
+        private set
+    lateinit var scheduler: Scheduler
+        private set
+    lateinit var repository: Repository
+        private set
+    lateinit var engineReady: Deferred<Unit>
+        private set
+
+    val engineFailure: StateFlow<String?> = engineFailureState.asStateFlow()
+
+    override fun onCreate() {
+        super.onCreate()
+        database = Room.databaseBuilder(this, AppDatabase::class.java, "tapedeck.db").build()
+        storage = Storage(this)
+        scheduler = Scheduler(this)
+        engineReady = appScope.async(Dispatchers.IO) { initEngine() }
+        ytDlp = YtDlp(this, engineReady) { database.downloadDao().countRunning() > 0 }
+        repository = Repository(database, storage, scheduler, ytDlp)
+        appScope.launch(Dispatchers.IO) {
+            storage.refresh()
+            repository.recoverInterrupted()
+        }
+    }
+
+    private fun initEngine() {
+        try {
+            YoutubeDL.init(this)
+            FFmpeg.init(this)
+        } catch (e: Throwable) {
+            val message = e.message ?: e.javaClass.simpleName
+            engineFailureState.value = message
+            throw IllegalStateException(message, e)
+        }
+    }
+}
