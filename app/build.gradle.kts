@@ -19,6 +19,26 @@ android {
         versionName = "1.0"
     }
 
+    // Release signing comes from ~/.gradle/gradle.properties so the keystore never enters the repo;
+    // without those properties assembleRelease still builds, just unsigned.
+    val releaseStoreFile = providers.gradleProperty("TAPEDECK_STORE_FILE").orNull
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = providers.gradleProperty("TAPEDECK_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("TAPEDECK_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("TAPEDECK_KEY_PASSWORD").get()
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
     splits {
         abi {
             isEnable = true
