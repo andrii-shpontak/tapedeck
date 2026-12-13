@@ -1,10 +1,10 @@
 package app.tapedeck.ui.books
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,172 +28,54 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import app.tapedeck.TapedeckApp
 import app.tapedeck.R
+import app.tapedeck.TapedeckApp
 import app.tapedeck.data.BookEntity
 import app.tapedeck.data.DownloadEntity
 import app.tapedeck.data.DownloadStatus
-import app.tapedeck.data.PartDraft
-import app.tapedeck.engine.ProbeResult
-import app.tapedeck.engine.extractFirstUrl
 import app.tapedeck.ui.common.DownloadProgress
 import app.tapedeck.ui.common.EngineFailureBanner
-import app.tapedeck.ui.common.engineFailure
 import app.tapedeck.ui.common.ErrorText
-import app.tapedeck.ui.common.MessageHost
 import app.tapedeck.ui.common.StatusChip
-import app.tapedeck.ui.common.UrlInputRow
-import app.tapedeck.ui.common.tapedeckViewModel
+import app.tapedeck.ui.common.dayLabel
+import app.tapedeck.ui.common.engineFailure
 import app.tapedeck.ui.common.rememberDownloadGate
+import app.tapedeck.ui.common.sizeLabel
+import app.tapedeck.ui.common.tapedeckViewModel
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
-data class ReviewEntry(val id: Int, val url: String, val title: String, val checked: Boolean)
-
-data class PlaylistReview(val title: String, val entries: List<ReviewEntry>)
-
-data class BookDetailUi(
-    val url: String = "",
-    val probing: Boolean = false,
-    val review: PlaylistReview? = null,
-)
-
-internal fun Context.probeFailureText(failure: ProbeResult.Failure): String {
-    val detail = failure.detail
-    return if (detail.isNullOrBlank()) {
-        failure.message
-    } else {
-        getString(R.string.probe_failed_detail, failure.message, detail)
-    }
-}
-
-class BookDetailViewModel(private val app: TapedeckApp, private val bookId: Long) : ViewModel() {
+class BookDetailViewModel(app: TapedeckApp, private val bookId: Long) : ViewModel() {
     private val repository = app.repository
-    private val handledPrefill = MutableStateFlow<String?>(null)
 
     val book: StateFlow<BookEntity?> = repository.observeBook(bookId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val parts: StateFlow<List<DownloadEntity>> = repository.observeParts(bookId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    private val uiState = MutableStateFlow(BookDetailUi())
-    val ui: StateFlow<BookDetailUi> = uiState.asStateFlow()
-
-    private val messageChannel = Channel<String>(Channel.BUFFERED)
-    val messages: Flow<String> = messageChannel.receiveAsFlow()
-
-    private val probeId = "probe-${UUID.randomUUID()}"
-
-    override fun onCleared() {
-        app.ytDlp.cancelProcess(probeId)
-    }
-
-    fun prefill(url: String?) {
-        if (url.isNullOrBlank() || handledPrefill.value == url) return
-        handledPrefill.value = url
-        uiState.update { it.copy(url = url) }
-        probe()
-    }
-
-    fun setUrl(url: String) = uiState.update { it.copy(url = url) }
-
-    fun probe() {
-        if (uiState.value.probing) return
-        val url = extractFirstUrl(uiState.value.url)
-        if (url == null) {
-            messageChannel.trySend(app.getString(R.string.invalid_url))
-            return
-        }
-        uiState.update { it.copy(probing = true) }
-        viewModelScope.launch {
-            when (val result = app.ytDlp.probe(url, probeId)) {
-                is ProbeResult.Single -> {
-                    repository.addBookPart(bookId, url, result.title)
-                    uiState.update { it.copy(probing = false, url = "") }
-                }
-                is ProbeResult.Playlist -> {
-                    val entries = result.entries.mapIndexed { index, entry ->
-                        ReviewEntry(index, entry.url, entry.title, true)
-                    }
-                    uiState.update {
-                        it.copy(probing = false, url = "", review = PlaylistReview(result.title, entries))
-                    }
-                }
-                is ProbeResult.Failure -> {
-                    uiState.update { it.copy(probing = false) }
-                    messageChannel.trySend(app.probeFailureText(result))
-                }
-            }
-        }
-    }
-
-    private fun updateReview(transform: (PlaylistReview) -> PlaylistReview) =
-        uiState.update { state -> state.review?.let { state.copy(review = transform(it)) } ?: state }
-
-    fun toggleEntry(id: Int) = updateReview { review ->
-        review.copy(entries = review.entries.map { if (it.id == id) it.copy(checked = !it.checked) else it })
-    }
-
-    fun setAllEntries(checked: Boolean) = updateReview { review ->
-        review.copy(entries = review.entries.map { it.copy(checked = checked) })
-    }
-
-    fun moveEntry(id: Int, up: Boolean) = updateReview { review ->
-        val list = review.entries.toMutableList()
-        val index = list.indexOfFirst { it.id == id }
-        val target = if (up) index - 1 else index + 1
-        if (index >= 0 && target in list.indices) {
-            val entry = list.removeAt(index)
-            list.add(target, entry)
-        }
-        review.copy(entries = list)
-    }
-
-    fun dismissReview() = uiState.update { it.copy(review = null) }
-
-    fun confirmReview() {
-        val review = uiState.value.review ?: return
-        val drafts = review.entries.filter { it.checked }.map { PartDraft(it.url, it.title) }
-        uiState.update { it.copy(review = null) }
-        viewModelScope.launch { repository.addBookParts(bookId, drafts) }
-    }
 
     fun updateBook(name: String, author: String?) {
         viewModelScope.launch { repository.updateBook(bookId, name, author) }
@@ -214,8 +96,8 @@ class BookDetailViewModel(private val app: TapedeckApp, private val bookId: Long
         viewModelScope.launch { repository.renamePart(partId, name) }
     }
 
-    fun deletePart(partId: Long) {
-        viewModelScope.launch { repository.deletePart(partId, deleteFile = true) }
+    fun deletePart(partId: Long, onFailed: () -> Unit) {
+        viewModelScope.launch { if (!repository.deleteDownload(partId, deleteFile = true)) onFailed() }
     }
 
     fun retryPart(partId: Long) {
@@ -225,39 +107,23 @@ class BookDetailViewModel(private val app: TapedeckApp, private val bookId: Long
     fun cancelPart(partId: Long) {
         viewModelScope.launch { repository.cancel(partId) }
     }
-
-    fun download() {
-        viewModelScope.launch {
-            val count = repository.queueBook(bookId)
-            messageChannel.trySend(
-                if (count > 0) {
-                    app.getString(R.string.book_queued_n, count)
-                } else {
-                    app.getString(R.string.book_nothing_to_download)
-                },
-            )
-        }
-    }
-
-    fun retryFailed() {
-        viewModelScope.launch {
-            val count = repository.retryFailed(bookId)
-            if (count > 0) messageChannel.trySend(app.getString(R.string.book_queued_n, count))
-        }
-    }
 }
-
-private val DOWNLOADABLE = setOf(DownloadStatus.DRAFT, DownloadStatus.FAILED, DownloadStatus.CANCELLED)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookDetailRoute(bookId: Long, prefillUrl: String?, onBack: () -> Unit, onDeleted: () -> Unit) {
+fun BookDetailRoute(
+    bookId: Long,
+    snackbar: SnackbarHostState,
+    onBack: () -> Unit,
+    onAddParts: () -> Unit,
+    onDeleted: () -> Unit,
+) {
     val vm = tapedeckViewModel(key = "book-$bookId") { app -> BookDetailViewModel(app, bookId) }
     val book by vm.book.collectAsStateWithLifecycle()
     val parts by vm.parts.collectAsStateWithLifecycle()
-    val ui by vm.ui.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
     val gate = rememberDownloadGate(snackbar)
+    val scope = rememberCoroutineScope()
+    val deleteFailedMessage = stringResource(R.string.history_delete_failed)
     val engineError = engineFailure()
 
     var showEdit by rememberSaveable { mutableStateOf(false) }
@@ -265,76 +131,36 @@ fun BookDetailRoute(bookId: Long, prefillUrl: String?, onBack: () -> Unit, onDel
     var showDeleteBook by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var prefillDone by rememberSaveable(prefillUrl) { mutableStateOf(false) }
 
-    LaunchedEffect(prefillUrl) {
-        if (!prefillDone) {
-            prefillDone = true
-            vm.prefill(prefillUrl)
-        }
-    }
-    MessageHost(vm.messages, snackbar)
-
-    val downloadable = parts.count { it.status in DOWNLOADABLE }
-    val anyFailed = parts.any { it.status == DownloadStatus.FAILED }
-    val noInsets = WindowInsets(0, 0, 0, 0)
-
-    Scaffold(
-        contentWindowInsets = noInsets,
-        topBar = {
-            TopAppBar(
-                windowInsets = noInsets,
-                title = { Text(book?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(
-                            Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.action_more),
-                        )
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.book_menu_delete)) },
-                            onClick = {
-                                showMenu = false
-                                showDeleteBook = true
-                            },
-                        )
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = { gate { vm.download() } },
-                    enabled = downloadable > 0,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.book_download_n, downloadable)) }
-                if (anyFailed) {
-                    OutlinedButton(
-                        onClick = { gate { vm.retryFailed() } },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.book_retry_failed)) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(book?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                    )
                 }
-            }
-        },
-    ) { padding ->
+            },
+            actions = {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.book_menu_delete)) },
+                        onClick = {
+                            showMenu = false
+                            showDeleteBook = true
+                        },
+                    )
+                }
+            },
+        )
         LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             engineError?.let { failure ->
@@ -342,31 +168,6 @@ fun BookDetailRoute(bookId: Long, prefillUrl: String?, onBack: () -> Unit, onDel
             }
             book?.let { header ->
                 item(key = "header") { BookHeader(header, onEdit = { showEdit = true }) }
-            }
-            item(key = "add") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.book_add_part), style = MaterialTheme.typography.titleSmall)
-                    UrlInputRow(
-                        url = ui.url,
-                        onUrlChange = vm::setUrl,
-                        actionLabel = stringResource(R.string.book_add_part_button),
-                        busy = ui.probing,
-                        onAction = vm::probe,
-                    )
-                    if (ui.probing) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text(stringResource(R.string.book_probing), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            if (parts.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(R.string.book_parts_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
             }
             itemsIndexed(parts, key = { _, part -> part.id }) { index, part ->
                 PartCard(
@@ -382,18 +183,11 @@ fun BookDetailRoute(bookId: Long, prefillUrl: String?, onBack: () -> Unit, onDel
                 )
             }
         }
-    }
-
-    val review = ui.review
-    if (review != null) {
-        PlaylistReviewSheet(
-            review = review,
-            onToggle = vm::toggleEntry,
-            onSetAll = vm::setAllEntries,
-            onMove = vm::moveEntry,
-            onDismiss = vm::dismissReview,
-            onConfirm = vm::confirmReview,
-        )
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Button(onClick = onAddParts, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.book_add_parts))
+            }
+        }
     }
 
     val current = book
@@ -447,7 +241,7 @@ fun BookDetailRoute(bookId: Long, prefillUrl: String?, onBack: () -> Unit, onDel
             confirmButton = {
                 TextButton(onClick = {
                     deletingId = null
-                    vm.deletePart(part.id)
+                    vm.deletePart(part.id) { scope.launch { snackbar.showSnackbar(deleteFailedMessage) } }
                 }) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
@@ -503,6 +297,19 @@ private fun PartCard(
                 )
                 StatusChip(part.status)
             }
+            if (part.status == DownloadStatus.DONE) {
+                val details = listOfNotNull(
+                    part.fileSizeBytes?.let { sizeLabel(it) },
+                    part.completedAt?.let { dayLabel(it) },
+                ).joinToString(" · ")
+                if (details.isNotEmpty()) {
+                    Text(
+                        details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             DownloadProgress(part)
             ErrorText(part)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -510,11 +317,16 @@ private fun PartCard(
                 SmallIcon(Icons.Filled.ArrowDownward, R.string.action_move_down, enabled = !isLast, onClick = onDown)
                 SmallIcon(Icons.Filled.Edit, R.string.action_edit, onClick = onRename)
                 SmallIcon(Icons.Filled.Delete, R.string.action_delete, onClick = onDelete)
-                if (part.status == DownloadStatus.FAILED || part.status == DownloadStatus.CANCELLED) {
-                    SmallIcon(Icons.Filled.Refresh, R.string.action_retry, onClick = onRetry)
-                }
                 if (part.status == DownloadStatus.QUEUED || part.status == DownloadStatus.RUNNING) {
                     SmallIcon(Icons.Filled.Close, R.string.action_cancel_download, onClick = onCancel)
+                }
+                if (part.status == DownloadStatus.FAILED || part.status == DownloadStatus.CANCELLED) {
+                    Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onRetry) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.action_retry), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
             }
         }
@@ -523,7 +335,7 @@ private fun PartCard(
 
 @Composable
 private fun SmallIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     descriptionRes: Int,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -555,73 +367,4 @@ private fun DeleteBookDialog(name: String, onDismiss: () -> Unit, onConfirm: (de
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlaylistReviewSheet(
-    review: PlaylistReview,
-    onToggle: (Int) -> Unit,
-    onSetAll: (Boolean) -> Unit,
-    onMove: (Int, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val selected = review.entries.count { it.checked }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = if (review.title.isBlank()) {
-                    stringResource(R.string.playlist_review_title)
-                } else {
-                    stringResource(R.string.playlist_title_format, review.title)
-                },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = selected == review.entries.size,
-                    onCheckedChange = onSetAll,
-                )
-                Text(stringResource(R.string.playlist_select_all), modifier = Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.playlist_entries_count, review.entries.size),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                itemsIndexed(review.entries, key = { _, entry -> entry.id }) { index, entry ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = entry.checked, onCheckedChange = { onToggle(entry.id) })
-                        Text(
-                            text = entry.title,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SmallIcon(
-                            Icons.Filled.ArrowUpward,
-                            R.string.action_move_up,
-                            enabled = index > 0,
-                            onClick = { onMove(entry.id, true) },
-                        )
-                        SmallIcon(
-                            Icons.Filled.ArrowDownward,
-                            R.string.action_move_down,
-                            enabled = index < review.entries.lastIndex,
-                            onClick = { onMove(entry.id, false) },
-                        )
-                    }
-                }
-            }
-            Button(
-                onClick = onConfirm,
-                enabled = selected > 0,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            ) { Text(stringResource(R.string.playlist_add_selected, selected)) }
-        }
-    }
 }

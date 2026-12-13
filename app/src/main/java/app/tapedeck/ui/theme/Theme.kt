@@ -10,9 +10,17 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
+enum class ThemePreference { SYSTEM, LIGHT, DARK }
+
 @Composable
-fun TapedeckTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun isDarkTheme(preference: ThemePreference): Boolean = when (preference) {
+    ThemePreference.SYSTEM -> isSystemInDarkTheme()
+    ThemePreference.LIGHT -> false
+    ThemePreference.DARK -> true
+}
+
+@Composable
+fun TapedeckTheme(dark: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colorScheme = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->

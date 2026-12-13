@@ -5,11 +5,21 @@ import org.json.JSONObject
 
 data class ProbeEntry(val url: String, val title: String, val durationSeconds: Long?)
 
+data class ProbeFormat(
+    val height: Int?,
+    val ext: String?,
+    val vcodec: String?,
+    val acodec: String?,
+    val sizeBytes: Long?,
+    val tbr: Double?,
+)
+
 sealed interface ProbeResult {
     data class Single(
         val title: String,
         val durationSeconds: Long?,
         val heights: List<Int>,
+        val formats: List<ProbeFormat> = emptyList(),
     ) : ProbeResult
 
     data class Playlist(val title: String, val entries: List<ProbeEntry>) : ProbeResult
@@ -60,20 +70,32 @@ object ProbeParser {
     }
 
     private fun parseSingle(root: JSONObject): ProbeResult {
-        val heights = sortedSetOf<Int>()
-        val formats = root.optJSONArray("formats")
-        if (formats != null) {
-            for (i in 0 until formats.length()) {
-                val format = formats.optJSONObject(i) ?: continue
-                if (format.stringOrNull("vcodec") == "none") continue
-                val height = format.optInt("height", 0)
-                if (height > 0) heights += height
+        val formats = mutableListOf<ProbeFormat>()
+        val array = root.optJSONArray("formats")
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                val format = array.optJSONObject(i) ?: continue
+                formats += ProbeFormat(
+                    height = format.numberOrNull("height")?.toInt()?.takeIf { it > 0 },
+                    ext = format.stringOrNull("ext"),
+                    vcodec = format.stringOrNull("vcodec"),
+                    acodec = format.stringOrNull("acodec"),
+                    sizeBytes = (format.numberOrNull("filesize") ?: format.numberOrNull("filesize_approx"))
+                        ?.toLong()?.takeIf { it > 0 },
+                    tbr = format.numberOrNull("tbr")?.takeIf { it > 0 },
+                )
             }
         }
+        val heights = formats
+            .filter { it.vcodec != "none" }
+            .mapNotNull { it.height }
+            .distinct()
+            .sortedDescending()
         return ProbeResult.Single(
             title = root.stringOrNull("title") ?: root.stringOrNull("id") ?: "без назви",
             durationSeconds = root.numberOrNull("duration")?.toLong(),
-            heights = heights.sortedDescending(),
+            heights = heights,
+            formats = formats,
         )
     }
 

@@ -6,22 +6,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -29,23 +25,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import app.tapedeck.TapedeckApp
 import app.tapedeck.R
+import app.tapedeck.TapedeckApp
 import app.tapedeck.engine.UpdateResult
 import app.tapedeck.storage.StorageRoot
 import app.tapedeck.ui.common.EngineFailureBanner
 import app.tapedeck.ui.common.MessageHost
 import app.tapedeck.ui.common.engineFailure
 import app.tapedeck.ui.common.tapedeckViewModel
+import app.tapedeck.ui.theme.ThemePreference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -67,6 +64,7 @@ data class SettingsUi(
 class SettingsViewModel(private val app: TapedeckApp) : ViewModel() {
     val root: StateFlow<StorageRoot?> = app.storage.root
     val warnMobileData: StateFlow<Boolean> = app.warnMobileData
+    val themePreference: StateFlow<ThemePreference> = app.themePreference
 
     private val uiState = MutableStateFlow(SettingsUi())
     val ui: StateFlow<SettingsUi> = uiState.asStateFlow()
@@ -107,6 +105,8 @@ class SettingsViewModel(private val app: TapedeckApp) : ViewModel() {
 
     fun setWarnMobileData(enabled: Boolean) = app.setWarnMobileData(enabled)
 
+    fun setThemePreference(preference: ThemePreference) = app.setThemePreference(preference)
+
     fun update() {
         if (uiState.value.updating) return
         uiState.value = uiState.value.copy(updating = true, updateResult = null)
@@ -125,46 +125,51 @@ class SettingsViewModel(private val app: TapedeckApp) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsRoute(onBack: () -> Unit) {
+fun SettingsRoute(snackbar: SnackbarHostState) {
     val vm = tapedeckViewModel(key = "settings") { app -> SettingsViewModel(app) }
     val root by vm.root.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val downloading by vm.downloading.collectAsStateWithLifecycle()
     val warnMobileData by vm.warnMobileData.collectAsStateWithLifecycle()
+    val themePreference by vm.themePreference.collectAsStateWithLifecycle()
     val engineError = engineFailure()
-    val snackbar = remember { SnackbarHostState() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.setRoot(uri)
     }
-    val noInsets = WindowInsets(0, 0, 0, 0)
     val uriHandler = LocalUriHandler.current
     val sourceUrl = stringResource(R.string.source_url)
 
     MessageHost(vm.messages, snackbar)
 
-    Scaffold(
-        contentWindowInsets = noInsets,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                windowInsets = noInsets,
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
         Column(
-            modifier = Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             engineError?.let { EngineFailureBanner(it) }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall)
+                    for (option in ThemePreference.entries) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().selectable(
+                                selected = option == themePreference,
+                                role = Role.RadioButton,
+                                onClick = { vm.setThemePreference(option) },
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = option == themePreference, onClick = null)
+                            Text(
+                                text = stringResource(themeLabel(option)),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -240,4 +245,10 @@ fun SettingsRoute(onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun themeLabel(option: ThemePreference): Int = when (option) {
+    ThemePreference.SYSTEM -> R.string.theme_system
+    ThemePreference.LIGHT -> R.string.theme_light
+    ThemePreference.DARK -> R.string.theme_dark
 }

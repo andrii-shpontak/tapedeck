@@ -4,21 +4,23 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -34,73 +36,66 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.tapedeck.R
+import app.tapedeck.ui.activity.ActivityRoute
 import app.tapedeck.ui.books.BookDetailRoute
-import app.tapedeck.ui.books.BooksRoute
-import app.tapedeck.ui.music.MusicRoute
+import app.tapedeck.ui.flow.NewDownloadRoute
+import app.tapedeck.ui.flow.ShareNoUrlRoute
+import app.tapedeck.ui.history.HistoryRoute
 import app.tapedeck.ui.settings.SettingsRoute
-import app.tapedeck.ui.share.ShareRoute
-import app.tapedeck.ui.video.VideoRoute
+import kotlinx.coroutines.launch
 
 private data class TopLevelTab(
-    val pattern: String,
-    val target: String,
+    val route: String,
     val labelRes: Int,
     val icon: ImageVector,
 )
 
 private val tabs = listOf(
-    TopLevelTab(Routes.BOOKS, Routes.BOOKS, R.string.nav_books, Icons.Filled.Book),
-    TopLevelTab(Routes.MUSIC, Routes.music(), R.string.nav_music, Icons.Filled.MusicNote),
-    TopLevelTab(Routes.VIDEO, Routes.video(), R.string.nav_video, Icons.Filled.Videocam),
+    TopLevelTab(Routes.ACTIVITY, R.string.nav_activity, Icons.Filled.SwapVert),
+    TopLevelTab(Routes.HISTORY, R.string.nav_history, Icons.Filled.History),
+    TopLevelTab(Routes.SETTINGS, R.string.nav_settings, Icons.Filled.Settings),
 )
 
-private val urlArgument = navArgument(Routes.URL_ARG) {
-    type = NavType.StringType
-    nullable = true
-    defaultValue = null
-}
+private val fabRoutes = setOf(Routes.ACTIVITY, Routes.HISTORY)
 
 private fun NavBackStackEntry.isResumed(): Boolean = lifecycle.currentState == Lifecycle.State.RESUMED
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TapedeckRoot(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
     val nav = rememberNavController()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val backStackEntry by nav.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val onTopLevel = tabs.any { tab -> destination?.hierarchy?.any { it.route == tab.pattern } == true }
+    val currentTab = tabs.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
+    val queuedMessage = stringResource(R.string.flow_queued)
 
     LaunchedEffect(sharedUrl) {
         if (sharedUrl != null) {
-            nav.navigate(Routes.share(sharedUrl))
+            nav.navigate(if (sharedUrl.isEmpty()) Routes.SHARE_NONE else Routes.flow(url = sharedUrl))
             onSharedUrlConsumed()
         }
     }
 
     Scaffold(
-        topBar = {
-            if (onTopLevel) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
-                    actions = {
-                        IconButton(onClick = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }) {
-                            Icon(
-                                Icons.Filled.Settings,
-                                contentDescription = stringResource(R.string.action_settings),
-                            )
-                        }
-                    },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (currentTab != null && currentTab.route in fabRoutes) {
+                ExtendedFloatingActionButton(
+                    onClick = { if (backStackEntry?.isResumed() == true) nav.navigate(Routes.flow()) },
+                    icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    text = { Text(stringResource(R.string.fab_download)) },
                 )
             }
         },
         bottomBar = {
-            if (onTopLevel) {
+            if (currentTab != null) {
                 NavigationBar {
                     for (tab in tabs) {
                         NavigationBarItem(
-                            selected = destination?.hierarchy?.any { it.route == tab.pattern } == true,
+                            selected = tab == currentTab,
                             onClick = {
-                                nav.navigate(tab.target) {
+                                nav.navigate(tab.route) {
                                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
@@ -116,65 +111,64 @@ fun TapedeckRoot(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
     ) { innerPadding ->
         NavHost(
             navController = nav,
-            startDestination = Routes.BOOKS,
+            startDestination = Routes.ACTIVITY,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding(),
         ) {
-            composable(Routes.BOOKS) { entry ->
-                BooksRoute(onOpenBook = { bookId -> if (entry.isResumed()) nav.navigate(Routes.bookDetail(bookId)) })
+            composable(Routes.ACTIVITY) {
+                ActivityRoute(snackbar = snackbar)
             }
-            composable(Routes.MUSIC, arguments = listOf(urlArgument)) { entry ->
-                MusicRoute(prefillUrl = entry.arguments?.getString(Routes.URL_ARG))
-            }
-            composable(Routes.VIDEO, arguments = listOf(urlArgument)) { entry ->
-                VideoRoute(prefillUrl = entry.arguments?.getString(Routes.URL_ARG))
+            composable(Routes.HISTORY) { entry ->
+                HistoryRoute(
+                    snackbar = snackbar,
+                    onOpenBook = { bookId -> if (entry.isResumed()) nav.navigate(Routes.bookDetail(bookId)) },
+                )
             }
             composable(Routes.SETTINGS) {
-                SettingsRoute(onBack = dropUnlessResumed { nav.popBackStack() })
+                SettingsRoute(snackbar = snackbar)
             }
             composable(
                 Routes.BOOK_DETAIL,
+                arguments = listOf(navArgument(Routes.BOOK_ID_ARG) { type = NavType.LongType }),
+            ) { entry ->
+                val bookId = entry.arguments?.getLong(Routes.BOOK_ID_ARG) ?: Routes.NO_BOOK
+                BookDetailRoute(
+                    bookId = bookId,
+                    snackbar = snackbar,
+                    onBack = dropUnlessResumed { nav.popBackStack() },
+                    onAddParts = { if (entry.isResumed()) nav.navigate(Routes.flow(bookId = bookId)) },
+                    onDeleted = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
+                )
+            }
+            composable(
+                Routes.FLOW,
                 arguments = listOf(
-                    navArgument(Routes.BOOK_ID_ARG) { type = NavType.LongType },
-                    urlArgument,
+                    navArgument(Routes.URL_ARG) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument(Routes.BOOK_ID_ARG) {
+                        type = NavType.LongType
+                        defaultValue = Routes.NO_BOOK
+                    },
                 ),
             ) { entry ->
-                BookDetailRoute(
-                    bookId = entry.arguments?.getLong(Routes.BOOK_ID_ARG) ?: 0L,
-                    prefillUrl = entry.arguments?.getString(Routes.URL_ARG),
-                    onBack = dropUnlessResumed { nav.popBackStack() },
-                    onDeleted = {
-                        if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
+                NewDownloadRoute(
+                    url = entry.arguments?.getString(Routes.URL_ARG),
+                    bookId = entry.arguments?.getLong(Routes.BOOK_ID_ARG)?.takeIf { it != Routes.NO_BOOK },
+                    snackbar = snackbar,
+                    onClose = dropUnlessResumed { nav.popBackStack() },
+                    onQueued = {
+                        nav.navigate(Routes.ACTIVITY) {
+                            popUpTo(nav.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
+                        scope.launch { snackbar.showSnackbar(queuedMessage) }
                     },
                 )
             }
-            composable(Routes.SHARE, arguments = listOf(urlArgument)) { entry ->
-                ShareRoute(
-                    url = entry.arguments?.getString(Routes.URL_ARG).orEmpty(),
-                    onClose = dropUnlessResumed { nav.popBackStack() },
-                    onOpenBook = { bookId, url ->
-                        if (entry.isResumed()) {
-                            nav.navigate(Routes.bookDetail(bookId, url)) {
-                                popUpTo(Routes.SHARE) { inclusive = true }
-                            }
-                        }
-                    },
-                    onOpenMusic = { url ->
-                        if (entry.isResumed()) {
-                            nav.navigate(Routes.music(url)) {
-                                popUpTo(nav.graph.findStartDestination().id)
-                                launchSingleTop = true
-                            }
-                        }
-                    },
-                    onOpenVideo = { url ->
-                        if (entry.isResumed()) {
-                            nav.navigate(Routes.video(url)) {
-                                popUpTo(nav.graph.findStartDestination().id)
-                                launchSingleTop = true
-                            }
-                        }
-                    },
-                )
+            composable(Routes.SHARE_NONE) {
+                ShareNoUrlRoute(onClose = dropUnlessResumed { nav.popBackStack() })
             }
         }
     }

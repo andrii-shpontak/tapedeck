@@ -13,6 +13,7 @@ import app.tapedeck.data.DownloadDao
 import app.tapedeck.data.DownloadEntity
 import app.tapedeck.data.DownloadKind
 import app.tapedeck.data.DownloadStatus
+import app.tapedeck.data.VideoFormat
 import app.tapedeck.engine.Arg
 import app.tapedeck.engine.DownloadOutcome
 import app.tapedeck.engine.VideoPresets
@@ -205,7 +206,8 @@ class DownloadWorker(
             downloads.markFailed(item.id, e.message.orEmpty().take(500))
             return false
         }
-        if (downloads.markDone(item.id, stored.uri, stored.name) == 0) {
+        val markedDone = downloads.markDone(item.id, stored.uri, stored.name, file.length(), System.currentTimeMillis())
+        if (markedDone == 0) {
             withContext(Dispatchers.IO) { app.storage.deleteFile(stored.uri) }
             return false
         }
@@ -223,7 +225,8 @@ class DownloadWorker(
                 }
             }
             DownloadKind.MUSIC -> YtDlpArgs.music(template, item.displayName, item.artist)
-            DownloadKind.VIDEO -> YtDlpArgs.video(template, item.videoQuality ?: VideoPresets.BEST)
+            DownloadKind.VIDEO ->
+                YtDlpArgs.video(template, item.videoFormat ?: VideoFormat.MP4, item.videoQuality ?: VideoPresets.BEST)
         }
 
     private suspend fun targetFor(
@@ -255,10 +258,13 @@ class DownloadWorker(
         }
         DownloadKind.VIDEO -> Target(
             dir = listOf(Naming.VIDEO_DIR),
-            fileName = Naming.fileName(item.displayName, file.extension.lowercase().ifEmpty { "mp4" }),
+            fileName = Naming.fileName(item.displayName, file.extension.lowercase().ifEmpty { fallbackExtension(item) }),
             overwrite = false,
         )
     }
+
+    private fun fallbackExtension(item: DownloadEntity): String =
+        (item.videoFormat ?: VideoFormat.MP4).name.lowercase()
 
     private suspend fun updateForeground(text: String, percent: Int?) {
         try {

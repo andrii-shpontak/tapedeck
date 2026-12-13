@@ -2,27 +2,26 @@
 <resources>
     <string name="app_name">Tapedeck</string>
 
-    <string name="nav_books">Книги</string>
-    <string name="nav_music">Музика</string>
-    <string name="nav_video">Відео</string>
-    <string name="action_settings">Налаштування</string>
+    <string name="nav_activity">Активність</string>
+    <string name="nav_history">Історія</string>
+    <string name="nav_settings">Налаштування</string>
+    <string name="fab_download">Скачати</string>
     <string name="action_back">Назад</string>
 
     <string name="action_cancel">Скасувати</string>
     <string name="action_ok">OK</string>
     <string name="action_save">Зберегти</string>
-    <string name="action_create">Створити</string>
     <string name="action_delete">Видалити</string>
     <string name="action_edit">Редагувати</string>
     <string name="action_close">Закрити</string>
     <string name="action_find">Знайти</string>
     <string name="action_download">Скачати</string>
     <string name="action_retry">Повторити</string>
+    <string name="action_remove">Прибрати</string>
     <string name="action_paste">Вставити з буфера</string>
     <string name="action_move_up">Вгору</string>
     <string name="action_move_down">Вниз</string>
     <string name="action_cancel_download">Скасувати завантаження</string>
-    <string name="action_remove_from_list">Прибрати зі списку</string>
     <string name="action_more">Ще</string>
 
     <string name="field_url">Посилання</string>
@@ -31,7 +30,6 @@
     <string name="field_author_optional">Автор (необов’язково)</string>
     <string name="field_folder_optional">Тека (необов’язково)</string>
 
-    <string name="status_draft">Не скачано</string>
     <string name="status_queued">У черзі</string>
     <string name="status_running">Качається</string>
     <string name="status_done">Готово</string>
@@ -40,69 +38,122 @@
     <string name="progress_percent">%1$d%%</string>
     <string name="progress_percent_eta">%1$d%% · ще %2$s</string>
 
-    <string name="books_empty">Поки що немає жодної книги</string>
+    <string name="size_mb">%1$s МБ</string>
+    <string name="size_gb">%1$s ГБ</string>
+    <plurals name="parts_count">
+        <item quantity="one">%d частина</item>
+        <item quantity="few">%d частини</item>
+        <item quantity="many">%d частин</item>
+        <item quantity="other">%d частини</item>
+    </plurals>
+
+    <string name="activity_title">Активність</string>
+    <string name="activity_retry_all">Повторити всі невдалі</string>
+    <string name="activity_section_running">Качається</string>
+    <string name="activity_section_queued">У черзі</string>
+    <string name="activity_section_failed">Помилки</string>
+    <string name="activity_group_title">%1$s · %2$d з %3$d</string>
+    <string name="activity_empty">Зараз нічого не качається</string>
+    <string name="activity_empty_hint">Натисніть «Скачати», щоб додати книгу, пісню чи відео.</string>
+
+    <string name="history_title">Історія</string>
+    <string name="history_filter_all">Усі</string>
+    <string name="history_filter_books">Книги</string>
+    <string name="history_filter_music">Музика</string>
+    <string name="history_filter_video">Відео</string>
+    <string name="history_empty">Історія порожня</string>
+    <string name="history_empty_hint">Тут з’являться скачані книги, музика і відео.</string>
+    <string name="history_empty_filter">У цьому розділі поки нічого немає</string>
+    <string name="history_today">Сьогодні</string>
+    <string name="history_yesterday">Вчора</string>
+    <string name="history_book_partial">%1$d з %2$s</string>
+    <string name="history_open">Відкрити</string>
+    <string name="history_share">Поділитися</string>
+    <string name="history_remove">Прибрати з історії</string>
+    <string name="history_delete_file">Видалити файл</string>
+    <string name="history_delete_title">Видалити файл?</string>
+    <string name="history_delete_message">Файл «%1$s» буде видалено з пристрою.</string>
+    <string name="history_removed">Прибрано з історії</string>
+    <string name="history_deleted">Файл видалено</string>
+    <string name="history_delete_failed">Не вдалося видалити файл</string>
+    <string name="history_cannot_open">Немає програми, яка може це відкрити</string>
+
+    <string name="flow_title">Нове завантаження</string>
+    <string name="flow_what">Що качаємо?</string>
+    <string name="flow_change">Змінити</string>
+    <string name="flow_queued">Додано до черги</string>
+    <string name="flow_submit_failed">Не вдалося додати до черги</string>
+    <string name="flow_shared_link">Посилання з іншого застосунку</string>
+    <string name="flow_type_book">Аудіокнига</string>
+    <string name="flow_type_book_hint">Книга з частин, по порядку</string>
+    <string name="flow_type_music">Музика</string>
+    <string name="flow_type_music_hint">Пісня або плейлист</string>
+    <string name="flow_type_video">Відео</string>
+    <string name="flow_type_video_hint">З вибором формату і якості</string>
+    <string name="flow_book_label">Книга</string>
+    <string name="flow_book_empty">Нова книга поки без частин</string>
+    <plurals name="flow_book_append">
+        <item quantity="one">Нові частини додадуться в кінець книги — зараз %d частина</item>
+        <item quantity="few">Нові частини додадуться в кінець книги — зараз %d частини</item>
+        <item quantity="many">Нові частини додадуться в кінець книги — зараз %d частин</item>
+        <item quantity="other">Нові частини додадуться в кінець книги — зараз %d частини</item>
+    </plurals>
+    <string name="flow_required">Обов’язкове поле</string>
+    <string name="flow_mode_one_part">Одна частина</string>
+    <string name="flow_mode_multi">Кілька частин</string>
+    <string name="flow_mode_playlist">Плейлист</string>
+    <string name="flow_mode_one_song">Одна пісня</string>
+    <string name="flow_part_name">Назва частини</string>
+    <string name="flow_add_link">Додати ще посилання</string>
+    <string name="flow_selected_k_of_n">Вибрано %1$d із %2$d</string>
+    <string name="flow_download_selected">Скачати вибрані (%1$d)</string>
+    <plurals name="flow_download_parts">
+        <item quantity="one">Скачати (%d частина)</item>
+        <item quantity="few">Скачати (%d частини)</item>
+        <item quantity="many">Скачати (%d частин)</item>
+        <item quantity="other">Скачати (%d частини)</item>
+    </plurals>
+
     <string name="books_new">Нова книга</string>
-    <string name="books_parts_done">%1$d/%2$d частин готово</string>
-    <string name="book_state_downloading">Качається</string>
-    <string name="book_state_errors">Є помилки</string>
-    <string name="book_state_done">Готово</string>
-    <string name="book_state_empty">Порожньо</string>
-    <string name="book_state_pending">Не скачано</string>
-    <string name="new_book_title">Нова книга</string>
     <string name="edit_book_title">Редагувати книгу</string>
     <string name="book_menu_delete">Видалити книгу</string>
     <string name="delete_book_title">Видалити книгу?</string>
     <string name="delete_book_message">Книгу «%1$s» і всі її частини буде видалено зі списку.</string>
     <string name="delete_book_files">Видалити також файли</string>
-
-    <string name="book_add_part">Додати частину</string>
-    <string name="book_add_part_button">Додати</string>
+    <string name="book_add_parts">Додати частини</string>
     <string name="book_probing">Перевіряю посилання…</string>
-    <string name="book_parts_empty">У книзі ще немає частин. Додайте перше посилання.</string>
     <string name="part_number">%1$d.</string>
     <string name="part_rename_title">Назва частини</string>
     <string name="part_delete_title">Видалити частину?</string>
     <string name="part_delete_message">Частину «%1$s» буде видалено зі списку. Скачаний файл теж буде видалено.</string>
     <string name="part_delete_message_no_file">Частину «%1$s» буде видалено зі списку.</string>
-    <string name="book_download_n">Скачати (%1$d)</string>
-    <string name="book_retry_failed">Повторити невдалі</string>
-    <string name="book_queued_n">Додано до черги: %1$d</string>
-    <string name="book_nothing_to_download">Немає що скачувати</string>
 
-    <string name="playlist_review_title">Плейлист</string>
     <string name="playlist_title_format">Плейлист: %1$s</string>
-    <string name="playlist_add_selected">Додати вибрані (%1$d)</string>
     <string name="playlist_select_all">Вибрати все</string>
-    <string name="playlist_entries_count">Відео: %1$d</string>
 
     <string name="probe_failed_detail">%1$s: %2$s</string>
     <string name="invalid_url">Це не схоже на посилання</string>
 
-    <string name="music_find">Знайти</string>
-    <string name="music_download_selected">Скачати вибрані (%1$d)</string>
-    <string name="music_list_title">Завантаження</string>
-    <string name="music_empty">Поки що нічого не скачано</string>
-    <string name="music_queued_n">Додано до черги: %1$d</string>
-
+    <string name="video_format_label">Формат</string>
+    <string name="video_format_mp4">MP4</string>
+    <string name="video_format_webm">WebM</string>
+    <string name="video_format_mp3">Тільки звук · MP3</string>
+    <string name="video_format_m4a">Тільки звук · M4A</string>
     <string name="video_quality_label">Якість</string>
     <string name="video_quality_best">Найкраща</string>
     <string name="video_quality_height">%1$dp</string>
-    <string name="video_quality_audio">Тільки звук (mp3)</string>
-    <string name="video_playlist_added">Це плейлист — додано всі %1$d відео</string>
+    <string name="video_estimate">≈ %1$s</string>
     <string name="video_playlist_found">Це плейлист — %1$d відео</string>
+    <string name="video_playlist_apply">Формат і якість застосуються до всіх відео</string>
     <string name="video_download_all">Скачати всі (%1$d)</string>
-    <string name="video_queued_n">Додано до черги: %1$d</string>
-    <string name="video_list_title">Завантаження</string>
-    <string name="video_empty">Поки що нічого не скачано</string>
 
-    <string name="share_title">Що зробити з посиланням?</string>
-    <string name="share_add_to_book">Додати до книги</string>
-    <string name="share_new_book">Нова книга…</string>
-    <string name="share_music">Музика</string>
-    <string name="share_video">Відео</string>
     <string name="share_no_url">У тексті не знайдено посилання</string>
 
     <string name="settings_title">Налаштування</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_system">Як у системі</string>
+    <string name="theme_light">Світла</string>
+    <string name="theme_dark">Темна</string>
     <string name="settings_folder">Тека для завантажень</string>
     <string name="settings_folder_none">Не вибрано</string>
     <string name="settings_folder_change">Змінити</string>

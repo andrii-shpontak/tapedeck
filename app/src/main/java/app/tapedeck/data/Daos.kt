@@ -23,9 +23,6 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE id = :id")
     fun observe(id: Long): Flow<BookEntity?>
 
-    @Query("SELECT * FROM books ORDER BY createdAt DESC")
-    fun observeAll(): Flow<List<BookEntity>>
-
     @Query("SELECT folderName FROM books")
     suspend fun folderNames(): List<String>
 
@@ -33,23 +30,33 @@ interface BookDao {
         """
         SELECT b.id AS id, b.name AS name, b.author AS author,
             COUNT(d.id) AS total,
-            COALESCE(SUM(CASE WHEN d.status = 'DONE' THEN 1 ELSE 0 END), 0) AS done,
-            COALESCE(SUM(CASE WHEN d.status = 'RUNNING' THEN 1 ELSE 0 END), 0) AS running,
-            COALESCE(SUM(CASE WHEN d.status = 'QUEUED' THEN 1 ELSE 0 END), 0) AS queued,
-            COALESCE(SUM(CASE WHEN d.status = 'FAILED' THEN 1 ELSE 0 END), 0) AS failed
+            COALESCE(SUM(CASE WHEN d.status = 'DONE' THEN 1 ELSE 0 END), 0) AS done
         FROM books b LEFT JOIN downloads d ON d.bookId = b.id
         GROUP BY b.id
         ORDER BY b.createdAt DESC
         """,
     )
     fun observeSummaries(): Flow<List<BookSummary>>
+
+    // A book stays reachable from History whenever none of its parts is queued or running, even with no DONE part.
+    @Query(
+        """
+        SELECT b.id AS id, b.name AS name, b.author AS author,
+            COUNT(d.id) AS total,
+            COALESCE(SUM(CASE WHEN d.status = 'DONE' THEN 1 ELSE 0 END), 0) AS done,
+            COALESCE(SUM(CASE WHEN d.status = 'DONE' THEN d.fileSizeBytes ELSE 0 END), 0) AS sizeBytes,
+            COALESCE(MAX(COALESCE(d.completedAt, d.createdAt)), b.createdAt) AS lastCompletedAt
+        FROM books b LEFT JOIN downloads d ON d.bookId = b.id
+        GROUP BY b.id
+        HAVING SUM(CASE WHEN d.status IN ('QUEUED', 'RUNNING') THEN 1 ELSE 0 END) = 0
+            OR SUM(CASE WHEN d.status = 'DONE' THEN 1 ELSE 0 END) > 0
+        """,
+    )
+    fun observeHistory(): Flow<List<BookHistory>>
 }
 
 @Dao
 interface DownloadDao {
-    @Insert
-    suspend fun insert(download: DownloadEntity): Long
-
     @Insert
     suspend fun insertAll(downloads: List<DownloadEntity>): List<Long>
 
@@ -71,8 +78,11 @@ interface DownloadDao {
     @Query("SELECT COALESCE(MAX(position), 0) FROM downloads WHERE bookId = :bookId")
     suspend fun maxPosition(bookId: Long): Int
 
-    @Query("SELECT * FROM downloads WHERE kind = :kind ORDER BY createdAt DESC, id DESC")
-    fun observeByKind(kind: String): Flow<List<DownloadEntity>>
+    @Query("SELECT * FROM downloads WHERE status IN ('QUEUED', 'RUNNING', 'FAILED')")
+    fun observeActivity(): Flow<List<DownloadEntity>>
+
+    @Query("SELECT * FROM downloads WHERE status IN ('DONE', 'CANCELLED') AND kind != 'BOOK_PART'")
+    fun observeFinishedLoose(): Flow<List<DownloadEntity>>
 
     @Query("UPDATE downloads SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)
@@ -92,6 +102,9 @@ interface DownloadDao {
     @Query("SELECT id FROM downloads WHERE status IN ('QUEUED', 'RUNNING')")
     suspend fun activeIds(): List<Long>
 
+    @Query("SELECT id FROM downloads WHERE status = 'FAILED' ORDER BY createdAt ASC, id ASC")
+    suspend fun failedIds(): List<Long>
+
     @Query("SELECT COUNT(*) FROM downloads WHERE status = 'RUNNING'")
     suspend fun countRunning(): Int
 
@@ -103,7 +116,7 @@ interface DownloadDao {
 
     @Query(
         "UPDATE downloads SET status = 'QUEUED', progress = 0, etaSeconds = NULL, error = NULL, " +
-            "queuedAt = :queuedAt WHERE id = :id AND status IN ('DRAFT', 'FAILED', 'CANCELLED')",
+            "queuedAt = :queuedAt WHERE id = :id AND status IN ('FAILED', 'CANCELLED')",
     )
     suspend fun setQueued(id: Long, queuedAt: Long): Int
 
@@ -118,9 +131,10 @@ interface DownloadDao {
 
     @Query(
         "UPDATE downloads SET status = 'DONE', progress = 100, etaSeconds = NULL, error = NULL, " +
-            "outputUri = :uri, outputFileName = :fileName WHERE id = :id AND status = 'RUNNING'",
+            "outputUri = :uri, outputFileName = :fileName, fileSizeBytes = :sizeBytes, " +
+            "completedAt = :completedAt WHERE id = :id AND status = 'RUNNING'",
     )
-    suspend fun markDone(id: Long, uri: String, fileName: String): Int
+    suspend fun markDone(id: Long, uri: String, fileName: String, sizeBytes: Long, completedAt: Long): Int
 
     @Query("UPDATE downloads SET status = 'FAILED', etaSeconds = NULL, error = :error WHERE id = :id AND status = 'RUNNING'")
     suspend fun markFailed(id: Long, error: String): Int

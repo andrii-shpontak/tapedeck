@@ -91,4 +91,41 @@ class ProbeParserTest {
         assertEquals(ProbeParser.MSG_FAILED, failure.message)
         assertEquals("ERROR: Video unavailable", failure.detail)
     }
+
+    @Test
+    fun singleVideoKeepsPerFormatFields() {
+        val json = """
+            {"title":"T","duration":100,"formats":[
+              {"format_id":"251","ext":"webm","vcodec":"none","acodec":"opus","tbr":130.5,"filesize":1630000},
+              {"format_id":"137","ext":"mp4","vcodec":"avc1","acodec":"none","height":1080,"tbr":4000.0,"filesize_approx":50000000},
+              {"format_id":"18","ext":"mp4","vcodec":"avc1","acodec":"mp4a","height":360,"filesize":null,"tbr":null}
+            ]}
+        """.trimIndent()
+        val result = ProbeParser.parse(json) as ProbeResult.Single
+        assertEquals(
+            listOf(
+                ProbeFormat(null, "webm", "none", "opus", 1_630_000L, 130.5),
+                ProbeFormat(1080, "mp4", "avc1", "none", 50_000_000L, 4000.0),
+                ProbeFormat(360, "mp4", "avc1", "mp4a", null, null),
+            ),
+            result.formats,
+        )
+        assertEquals(listOf(1080, 360), result.heights)
+    }
+
+    @Test
+    fun exactFilesizeWinsOverApproximate() {
+        val json = """{"formats":[{"vcodec":"avc1","height":720,"filesize":10,"filesize_approx":99}]}"""
+        val result = ProbeParser.parse(json) as ProbeResult.Single
+        assertEquals(10L, result.formats.single().sizeBytes)
+    }
+
+    @Test
+    fun nonPositiveSizesAndHeightsAreIgnored() {
+        val json = """{"formats":[{"vcodec":"avc1","height":0,"filesize":0,"tbr":0}]}"""
+        val format = (ProbeParser.parse(json) as ProbeResult.Single).formats.single()
+        assertNull(format.height)
+        assertNull(format.sizeBytes)
+        assertNull(format.tbr)
+    }
 }

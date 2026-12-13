@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Tapedeck — макет інтерфейсу</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* ===== Page chrome (not part of the app) ===== */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/20px Roboto,"Segoe UI",system-ui,sans-serif;background:#16181d;color:#d7dae0;display:flex;overflow:hidden}
+#side{width:320px;flex:none;height:100%;overflow-y:auto;background:#1d2027;border-right:1px solid #2b2f38;padding:16px 14px 40px}
+#side h1{font-size:18px;margin:0 0 2px;color:#fff}
+#side .sub{font-size:12px;color:#8d94a3;margin-bottom:12px}
+#side h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8d94a3;margin:18px 0 6px}
+#side .seg{display:flex;border:1px solid #3a3f4b;border-radius:8px;overflow:hidden}
+#side .seg button{flex:1;background:none;border:0;color:#c3c8d2;padding:7px;cursor:pointer;font:inherit}
+#side .seg button.on{background:#3b4252;color:#fff}
+#side .scene{display:block;width:100%;text-align:left;background:none;border:0;color:#c3c8d2;padding:5px 8px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px;line-height:18px}
+#side .scene:hover{background:#262a33}
+#side .scene.on{background:#2f3a55;color:#fff}
+#side label.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0;cursor:pointer}
+#side .note{font-size:12px;line-height:17px;color:#9aa1af;background:#222630;border-radius:8px;padding:8px 10px;margin-top:8px}
+#side details{margin-top:16px;font-size:12px;line-height:17px;color:#9aa1af}
+#side details summary{cursor:pointer;color:#c3c8d2;font-size:13px}
+#side details li{margin:4px 0}
+#stage{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;padding:18px}
+#wrap{flex:none}
+#caption{max-width:460px;margin-top:12px;text-align:center;color:#9aa1af;font-size:12px;line-height:17px;min-height:34px}
+
+/* ===== Material 3 baseline (Compose lightColorScheme()/darkColorScheme(), M3 1.4) ===== */
+.phone{
+  --primary:#6750A4;--on-primary:#FFFFFF;--primary-container:#EADDFF;--on-primary-container:#21005D;
+  --secondary:#625B71;--secondary-container:#E8DEF8;--on-secondary-container:#1D192B;
+  --error:#B3261E;--on-error:#FFFFFF;--error-container:#F9DEDC;--on-error-container:#410E0B;
+  --background:#FEF7FF;--on-surface:#1D1B20;--surface:#FEF7FF;--surface-variant:#E7E0EC;--on-surface-variant:#49454F;
+  --outline:#79747E;--outline-variant:#CAC4D0;--inverse-surface:#322F35;--inverse-on-surface:#F5EFF7;--inverse-primary:#D0BCFF;
+  --sc-lowest:#FFFFFF;--sc-low:#F7F2FA;--sc:#F3EDF7;--sc-high:#ECE6F0;--sc-highest:#E6E0E9;
+  --shadow:0 1px 3px 1px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.3);
+  --shadow3:0 4px 8px 3px rgba(0,0,0,.15),0 1px 3px rgba(0,0,0,.3);
+  --shadow6:0 6px 10px 4px rgba(0,0,0,.15),0 2px 3px rgba(0,0,0,.3);
+}
+.phone[data-theme=dark]{
+  --primary:#D0BCFF;--on-primary:#381E72;--primary-container:#4F378B;--on-primary-container:#EADDFF;
+  --secondary:#CCC2DC;--secondary-container:#4A4458;--on-secondary-container:#E8DEF8;
+  --error:#F2B8B5;--on-error:#601410;--error-container:#8C1D18;--on-error-container:#F9DEDC;
+  --background:#141218;--on-surface:#E6E0E9;--surface:#141218;--surface-variant:#49454F;--on-surface-variant:#CAC4D0;
+  --outline:#938F99;--outline-variant:#49454F;--inverse-surface:#E6E0E9;--inverse-on-surface:#322F35;--inverse-primary:#6750A4;
+  --sc-lowest:#0F0D13;--sc-low:#1D1B20;--sc:#211F26;--sc-high:#2B2930;--sc-highest:#36343B;
+}
+
+/* ===== Phone ===== */
+.phone{width:412px;height:915px;position:relative;overflow:hidden;border-radius:38px;background:var(--background);color:var(--on-surface);
+  font:400 14px/20px Roboto,"Segoe UI",system-ui,sans-serif;letter-spacing:.25px;
+  box-shadow:0 0 0 10px #0a0a0c,0 0 0 11px #3a3d45,0 30px 80px rgba(0,0,0,.55);transform-origin:0 0;user-select:none}
+:where(.phone) button{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:where(.phone) input{font:inherit;color:inherit;user-select:text}
+.app{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:32px;padding-bottom:24px;background:var(--background)}
+.app.top{padding-bottom:0}
+.sb{position:absolute;left:0;right:0;top:0;height:32px;z-index:80;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font:500 13px/16px Roboto,sans-serif;letter-spacing:.1px;pointer-events:none}
+.sb .r{display:flex;gap:5px;align-items:center}
+.sb svg{fill:currentColor}
+.gest{position:absolute;left:0;right:0;bottom:0;height:24px;z-index:80;display:flex;justify-content:center;align-items:flex-end;padding-bottom:7px;cursor:pointer}
+.gest i{width:112px;height:4px;border-radius:2px;background:currentColor;opacity:.85}
+.ic{fill:currentColor;display:block;flex:none}
+
+/* Typography scale */
+.hs{font:400 24px/32px Roboto,sans-serif;letter-spacing:0}
+.tl{font:400 22px/28px Roboto,sans-serif;letter-spacing:0}
+.tm{font:500 16px/24px Roboto,sans-serif;letter-spacing:.15px}
+.ts{font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px}
+.bl{font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px}
+.bm{font:400 14px/20px Roboto,sans-serif;letter-spacing:.25px}
+.bs{font:400 12px/16px Roboto,sans-serif;letter-spacing:.4px}
+.ll{font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px}
+.lm{font:500 12px/16px Roboto,sans-serif;letter-spacing:.5px}
+.err{color:var(--error)}
+.clip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.clip3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pe{color:var(--error)}
+.clip4{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Layout helpers */
+.col{display:flex;flex-direction:column}
+.row{display:flex;align-items:center}
+.g4{gap:4px}.g6{gap:6px}.g8{gap:8px}.g12{gap:12px}
+.w1{flex:1;min-width:0}
+.full{width:100%}
+
+/* Scaffold */
+.content{flex:1;position:relative;min-height:0;overflow:hidden}
+.scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin}
+.scroll.pad{padding:16px;gap:8px;display:flex;flex-direction:column}
+.scroll::-webkit-scrollbar{width:4px}.scroll::-webkit-scrollbar-thumb{background:var(--outline-variant);border-radius:2px}
+
+/* TopAppBar */
+.appbar{height:64px;flex:none;display:flex;align-items:center;background:var(--surface);color:var(--on-surface);padding:0 4px 0 4px}
+.appbar.topl{height:96px;margin-top:-32px;padding-top:32px}
+.appbar .t{flex:1;min-width:0;padding-left:12px}
+.appbar.plain .t{padding-left:12px}
+.appbar .act{color:var(--on-surface-variant)}
+.top .appbar .t{padding-left:12px}
+
+/* IconButton */
+.ib{width:48px;height:48px;border-radius:50%;border:0;background:none;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.ib.s40{width:40px;height:40px}
+.ib:hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,transparent)}
+.ib:disabled,.btn:disabled,.tbtn:disabled,.tf.dis,.dis{opacity:.38;cursor:default}
+
+/* Buttons */
+.btn{height:40px;border-radius:20px;border:0;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px;flex:none}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.filled:disabled{background:color-mix(in srgb,var(--on-surface) 12%,transparent);color:color-mix(in srgb,var(--on-surface) 38%,transparent);opacity:1}
+.btn.outlined{background:none;color:var(--primary);border:1px solid var(--outline)}
+.btn.outlined:disabled{color:color-mix(in srgb,var(--on-surface) 38%,transparent);border-color:color-mix(in srgb,var(--on-surface) 12%,transparent);opacity:1}
+.btn.full{width:100%}
+.btn.filled:hover:not(:disabled){box-shadow:var(--shadow)}
+.tbtn{height:40px;border-radius:20px;border:0;background:none;color:var(--primary);padding:0 12px;font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px;display:inline-flex;align-items:center}
+.tbtn:hover:not(:disabled){background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.tbtn:disabled{color:var(--on-surface);opacity:.38}
+
+/* Card / Badge */
+.card{background:var(--sc-highest);color:var(--on-surface);border-radius:12px;border:0;text-align:left;width:100%;display:block}
+button.card:hover{background:color-mix(in srgb,var(--on-surface) 0%,var(--sc-highest));box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.badge{border-radius:8px;padding:4px 8px;font:500 12px/16px Roboto,sans-serif;letter-spacing:.5px;background:var(--surface-variant);color:var(--on-surface-variant);flex:none;white-space:nowrap}
+.badge.error{background:var(--error-container);color:var(--on-error-container)}
+.badge.active{background:var(--primary-container);color:var(--on-primary-container)}
+
+/* LinearProgressIndicator */
+.lp{display:flex;gap:4px;height:4px;position:relative;width:100%}
+.lp b{background:var(--primary);border-radius:2px;display:block}
+.lp .trk{flex:1;background:var(--secondary-container);border-radius:2px}
+.lp em{position:absolute;right:0;top:0;width:4px;height:4px;border-radius:2px;background:var(--primary)}
+.lp.ind{background:var(--secondary-container);border-radius:2px;overflow:hidden}
+.lp.ind i{position:absolute;top:0;bottom:0;width:40%;background:var(--primary);border-radius:2px;animation:slide 1.6s ease-in-out infinite}
+@keyframes slide{0%{left:-40%}100%{left:100%}}
+
+/* OutlinedTextField */
+.tf{position:relative;height:56px;--tfbg:var(--surface);width:100%;min-width:0}
+.tf.w280{width:280px}
+.tf input{width:100%;height:56px;background:transparent;border:1px solid var(--outline);border-radius:4px;padding:0 16px;font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px;color:var(--on-surface);outline:none;caret-color:var(--primary)}
+.tf.trail input{padding-right:52px}
+.tf input:focus{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.tf label{position:absolute;left:16px;top:16px;font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px;color:var(--on-surface-variant);pointer-events:none;transition:all .12s;background:transparent;padding:0}
+.tf.hv label,.tf:focus-within label{top:-8px;left:12px;padding:0 4px;font-size:12px;line-height:16px;background:var(--tfbg);letter-spacing:.4px}
+.tf:focus-within label{color:var(--primary)}
+.tf .tr{position:absolute;right:4px;top:4px;color:var(--on-surface-variant)}
+.card{--tfbg:var(--sc-highest)}
+.dialog{--tfbg:var(--sc-high)}
+
+/* Checkbox / Switch */
+.cb{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;flex:none;border-radius:50%}
+.cb span{width:18px;height:18px;border:2px solid var(--on-surface-variant);border-radius:2px;display:flex;align-items:center;justify-content:center;color:var(--on-primary)}
+.cb.on span{background:var(--primary);border-color:var(--primary)}
+.cb span svg{width:16px;height:16px;fill:currentColor;opacity:0}
+.cb.on span svg{opacity:1}
+.cb:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.sw{width:52px;height:32px;border-radius:16px;border:2px solid var(--outline);background:var(--sc-highest);position:relative;flex:none;padding:0;transition:background .15s}
+.sw i{position:absolute;top:50%;left:6px;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--outline);transition:all .15s}
+.sw.on{background:var(--primary);border-color:var(--primary)}
+.sw.on i{left:24px;width:24px;height:24px;margin-top:-12px;margin-left:-2px;background:var(--on-primary)}
+
+/* NavigationBar */
+.nav{flex:none;height:104px;background:var(--sc);display:flex;padding-bottom:24px}
+.nav button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:4px;color:var(--on-surface-variant)}
+.nav .ind{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.nav button.on{color:var(--on-surface)}
+.nav button.on .ind{background:var(--secondary-container);color:var(--on-secondary-container)}
+
+/* FAB */
+.fab{position:absolute;right:16px;bottom:16px;height:56px;border-radius:16px;border:0;background:var(--primary-container);color:var(--on-primary-container);display:flex;align-items:center;gap:12px;padding:0 20px 0 16px;box-shadow:var(--shadow3);font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px;z-index:5}
+.fab:hover{box-shadow:var(--shadow6)}
+
+/* FilterChip */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chip{height:32px;border-radius:8px;border:1px solid var(--outline);background:none;color:var(--on-surface-variant);padding:0 16px;display:flex;align-items:center;gap:8px;font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px;flex:none;white-space:nowrap}
+.chip.on{background:var(--secondary-container);color:var(--on-secondary-container);border-color:transparent;padding-left:8px}
+
+/* Overlays */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32);z-index:60}
+.dwrap{position:absolute;inset:0;z-index:61;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.dialog{pointer-events:auto;width:calc(100% - 56px);min-width:280px;max-width:560px;background:var(--sc-high);color:var(--on-surface);border-radius:28px;padding:24px;box-shadow:var(--shadow3)}
+.dialog h3{margin:0 0 16px;font:400 24px/32px Roboto,sans-serif;letter-spacing:0}
+.dialog .body{color:var(--on-surface-variant);font:400 14px/20px Roboto,sans-serif;letter-spacing:.25px}
+.dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+.dialog .acts .tbtn{padding:0 12px}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - 72px);z-index:61;display:flex;flex-direction:column;background:var(--sc-low);border-radius:28px 28px 0 0;box-shadow:var(--shadow3);padding-bottom:24px;color:var(--on-surface)}
+.sheet .handle{height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.sheet .handle i{width:32px;height:4px;border-radius:2px;background:var(--on-surface-variant);opacity:.4}
+.sheet .inner{padding:0 16px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.sheet .list{overflow-y:auto;min-height:0;scrollbar-width:thin}
+.menu{position:absolute;right:8px;top:88px;z-index:70;min-width:112px;background:var(--sc);border-radius:4px;box-shadow:var(--shadow3);padding:8px 0;color:var(--on-surface)}
+.menu button{display:flex;align-items:center;height:48px;width:100%;padding:0 12px;border:0;background:none;text-align:left;font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px}
+.menu button:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.snack{position:absolute;left:12px;right:12px;bottom:12px;z-index:30;min-height:48px;background:var(--inverse-surface);color:var(--inverse-on-surface);border-radius:4px;padding:6px 16px;display:flex;align-items:center;box-shadow:var(--shadow3);font:400 14px/20px Roboto,sans-serif;letter-spacing:.25px;animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Share/list rows */
+.lrow{display:block;width:100%;text-align:left;border:0;background:none;padding:12px 8px;font:400 16px/24px Roboto,sans-serif;letter-spacing:.5px}
+.lrow:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+hr.div{border:0;border-top:1px solid var(--outline-variant);margin:8px 0;width:100%}
+
+/* ===== System views (home, shade, icon lab) ===== */
+.home{position:absolute;inset:0;z-index:40;background:linear-gradient(165deg,#3b4a6b 0%,#6b5b8c 45%,#d98a6a 100%);color:#fff;padding:64px 20px 24px;display:flex;flex-direction:column}
+.home .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:26px 8px;margin-top:8px}
+.home .app-i{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:#fff;font:400 12px/16px Roboto,sans-serif;letter-spacing:.2px;padding:0;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.home .ph{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.22);backdrop-filter:blur(6px)}
+.home .dock{margin-top:auto;display:flex;justify-content:space-around;background:rgba(255,255,255,.2);border-radius:32px;padding:14px 8px;margin-bottom:8px}
+.home .clock{font:300 64px/68px Roboto,sans-serif;letter-spacing:-1px;margin:8px 0 36px 8px}
+.ico{overflow:hidden;position:relative;background:#1E2A38;flex:none}
+.ico svg{display:block;width:100%;height:100%}
+.shade{position:absolute;inset:0;z-index:40;background:rgba(20,22,28,.94);color:#e8eaee;padding:44px 12px 24px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.shade .head{padding:6px 12px 14px;display:flex;justify-content:space-between;align-items:flex-end}
+.shade .head b{font:400 40px/44px Roboto,sans-serif;letter-spacing:-.5px}
+.shade .head span{font:400 14px/20px Roboto,sans-serif;color:#b5bac5}
+.notif{background:#2c2f37;border-radius:24px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.notif .napp{display:flex;align-items:center;gap:8px;font:500 12px/16px Roboto,sans-serif;color:#b5bac5;letter-spacing:.3px}
+.notif .si{width:18px;height:18px;border-radius:50%;background:#8b90a0;display:flex;align-items:center;justify-content:center}
+.notif .si svg{width:12px;height:12px;fill:#fff}
+.notif .tt{font:500 14px/20px Roboto,sans-serif;color:#fff}
+.notif .tx{font:400 14px/20px Roboto,sans-serif;color:#d6d9e0}
+.notif .lp b,.notif .lp em,.notif .lp.ind i{background:#a8c7fa}
+.notif .lp .trk,.notif .lp.ind{background:#4a4f5c}
+.lab{position:absolute;inset:0;z-index:40;background:var(--background);padding:56px 16px 32px;overflow-y:auto}
+.lab h4{margin:16px 0 8px;font:500 14px/20px Roboto,sans-serif}
+.lab .rowi{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.lab .cap{font:400 11px/14px Roboto,sans-serif;color:var(--on-surface-variant);text-align:center;margin-top:4px}
+
+/* ===== Additional styles ===== */
+#side a{color:#a8c7fa}
+#side details ul{margin:6px 0 0;padding-left:18px}
+.scroll>*{flex:none}
+.content.sn .fab{bottom:76px}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.sub{color:var(--on-surface-variant)}
+.muted{opacity:.62}
+.sup{padding:0 16px;margin-top:-4px;color:var(--on-surface-variant)}
+.sup.er{color:var(--error)}
+
+/* SegmentedButton */
+.segm{display:flex;height:40px;flex:none}
+.segm button{flex:1;min-width:0;height:40px;border:1px solid var(--outline);border-left-width:0;background:none;color:var(--on-surface);display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px;white-space:nowrap}
+.segm button:first-child{border-left-width:1px;border-radius:20px 0 0 20px}
+.segm button:last-child{border-radius:0 20px 20px 0}
+.segm button.on{background:var(--secondary-container);color:var(--on-secondary-container)}
+.segm button span{overflow:hidden;text-overflow:ellipsis}
+
+/* Dropdown-style selector */
+.selff{position:relative;height:56px;width:100%;border:1px solid var(--outline);border-radius:4px;background:none;text-align:left;padding:0 12px 0 16px;display:flex;align-items:center;gap:8px;color:var(--on-surface)}
+.selff .fl{position:absolute;top:-8px;left:12px;padding:0 4px;background:var(--surface);font:400 12px/16px Roboto,sans-serif;letter-spacing:.4px;color:var(--on-surface-variant)}
+.selff .ell{flex:1;min-width:0}
+.selff:hover{border-color:var(--on-surface)}
+
+/* Step 1 type cards */
+.tcard{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:18px 16px;border-radius:16px;border:1px solid var(--outline-variant);background:var(--sc-low);color:var(--on-surface)}
+.tcard:hover{background:var(--sc)}
+.tcard.sel{border:2px solid var(--primary);padding:17px 15px;background:var(--primary-container);color:var(--on-primary-container)}
+.tcard.sel .hint{color:var(--on-primary-container)}
+.tic{width:56px;height:56px;border-radius:16px;background:var(--secondary-container);color:var(--on-secondary-container);display:flex;align-items:center;justify-content:center;flex:none}
+.tcard .hint{color:var(--on-surface-variant)}
+.linkrow{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--sc);color:var(--on-surface-variant)}
+
+/* RadioButton */
+.rr{display:flex;align-items:center;height:48px;width:100%;border:0;background:none;text-align:left;padding:0;color:var(--on-surface)}
+.rad{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.rad b{width:20px;height:20px;border-radius:50%;border:2px solid var(--on-surface-variant);display:flex;align-items:center;justify-content:center}
+.rr.on .rad b{border-color:var(--primary)}
+.rr.on .rad b::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--primary)}
+
+/* Activity / history rows */
+.ticon{width:40px;height:40px;border-radius:50%;background:var(--secondary-container);color:var(--on-secondary-container);display:flex;align-items:center;justify-content:center;flex:none}
+.ticon.err{background:var(--error-container);color:var(--on-error-container)}
+.arow{display:flex;gap:12px;align-items:flex-start;padding:12px 4px 12px 12px}
+.arow.ctr{align-items:center}
+.arow.in{padding-left:64px;border-top:1px solid var(--outline-variant)}
+.ghead{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:10px 8px 10px 12px;color:var(--on-surface)}
+.ghead:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.sech{padding:12px 4px 0;display:flex;align-items:baseline;justify-content:space-between}
+.hrow{display:flex;align-items:center;gap:12px;padding:10px 0 10px 12px}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px;text-align:center;pointer-events:none}
+.empty .bm{color:var(--on-surface-variant);max-width:260px}
+.dialog.sys{text-align:center}
+.dialog.sys h3{font:400 22px/28px Roboto,sans-serif;margin:12px 0 0}
+.dialog.sys .acts{flex-direction:column;align-items:stretch;gap:8px;margin-top:24px}
+.dialog.sys .acts .tbtn{justify-content:center;background:var(--sc-highest)}
+.menu.wide{min-width:220px}
+.menu button svg{margin-right:12px}
+</style>
+</head>
+<body>
+<aside id="side"></aside>
+<main id="stage">
+  <div id="wrap"><div class="phone" id="phone" data-theme="light"></div></div>
+  <div id="caption"></div>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Tapedeck — clickable mockup of the app screens
+   (Активність / Історія / Налаштування + потік «Нове завантаження»).
+   Real strings from res/values/strings.xml where they still apply.
+   Vanilla JS, no deps.
+   ============================================================ */
+
+/* ---------- Material icons (filled, 24dp) ---------- */
+const ICONS = {
+  book:"M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z",
+  music:"M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z",
+  video:"M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z",
+  settings:"M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
+  back:"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+  more:"M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+  edit:"M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  del:"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  up:"M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
+  down:"M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z",
+  close:"M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  refresh:"M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+  paste:"M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z",
+  add:"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  check:"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  stat:"M5 18h14v2H5zM11 4h2v8h3.5L12 17l-4.5-5H11z",
+  wifi:"M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z",
+  sig:"M2 22h20V2z",
+  bat:"M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z",
+  download:"M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
+  history:"M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+  activity:"M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z",
+  expand_more:"M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z",
+  expand_less:"M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z",
+  chevron:"M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z",
+  link:"M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z",
+  bell:"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
+  share:"M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
+  open:"M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
+};
+const I = (n, s = 24) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- Strings (mirror res/values/strings.xml) ---------- */
+const R = {
+  app_name:"Tapedeck", action_settings:"Налаштування", action_back:"Назад",
+  action_cancel:"Скасувати", action_ok:"OK", action_save:"Зберегти", action_create:"Створити", action_delete:"Видалити",
+  action_edit:"Редагувати", action_close:"Закрити", action_find:"Знайти", action_download:"Скачати", action_retry:"Повторити",
+  action_paste:"Вставити з буфера", action_move_up:"Вгору", action_move_down:"Вниз", action_cancel_download:"Скасувати завантаження",
+  action_more:"Ще",
+  field_url:"Посилання", field_name:"Назва", field_artist_optional:"Виконавець (необов’язково)", field_author_optional:"Автор (необов’язково)",
+  field_folder_optional:"Тека (необов’язково)",
+  status:{QUEUED:"У черзі",RUNNING:"Качається",DONE:"Готово",FAILED:"Помилка",CANCELLED:"Скасовано"},
+  books_new:"Нова книга", edit_book_title:"Редагувати книгу", book_menu_delete:"Видалити книгу", delete_book_title:"Видалити книгу?",
+  delete_book_files:"Видалити також файли",
+  book_probing:"Перевіряю посилання…",
+  part_rename_title:"Назва частини", part_delete_title:"Видалити частину?",
+  playlist_select_all:"Вибрати все", playlist_title_format:t => `Плейлист: ${t}`,
+  invalid_url:"Це не схоже на посилання",
+  video_quality_label:"Якість", video_quality_best:"Найкраща",
+  share_no_url:"У тексті не знайдено посилання",
+  settings_title:"Налаштування", settings_folder:"Тека для завантажень", settings_folder_none:"Не вибрано",
+  settings_folder_change:"Змінити", settings_folder_choose:"Обрати", settings_ytdlp:"yt-dlp", settings_version_unknown:"невідома",
+  settings_update:"Оновити yt-dlp", settings_updating:"Оновлюю…", settings_up_to_date:"Уже встановлено останню версію",
+  settings_update_blocked:"Оновлення недоступне, поки йде завантаження.",
+  settings_mobile_warning:"Попереджати про мобільний інтернет", settings_mobile_warning_hint:"Питати перед завантаженням, якщо немає Wi-Fi",
+  mobile_data_title:"Мобільний інтернет", mobile_data_text:"Ви не підключені до Wi-Fi. Завантаження витрачатиме мобільний трафік.",
+  mobile_data_dont_show:"Більше не показувати",
+  settings_hint:"Якщо YouTube перестав качати — оновіть yt-dlp.", settings_about:"Про Tapedeck",
+  settings_license:"Tapedeck — вільна програма під ліцензією GNU GPL v3.0. Ви можете поширювати й змінювати її на умовах цієї ліцензії. Програма надається «як є», без жодних гарантій.",
+  settings_source:"Вихідний код і ліцензії",
+  storage_pick_needed:"Спершу оберіть теку для завантажень",
+  notification_waiting:"Готуюсь до завантаження…",
+  MSG_FAILED:"Не вдалося отримати дані за посиланням"
+};
+/* Strings of the activity, history and new-download screens */
+const N = {
+  nav_activity:"Активність", nav_history:"Історія", fab_download:"Скачати",
+  flow_title:"Нове завантаження", flow_what:"Що качаємо?", flow_change:"Змінити",
+  t_book:"Аудіокнига", t_book_hint:"Книга з частин, по порядку",
+  t_music:"Музика", t_music_hint:"Пісня або плейлист",
+  t_video:"Відео", t_video_hint:"З вибором формату і якості",
+  shared_link:"Посилання з іншого застосунку",
+  book_label:"Книга", book_append:n => n ? `Нові частини додадуться в кінець книги — зараз ${partsW(n)}` : "Нова книга поки без частин",
+  required:"Обов’язкове поле",
+  seg_one_part:"Одна частина", seg_multi:"Кілька частин", seg_playlist:"Плейлист",
+  seg_one_song:"Одна пісня",
+  part_name:"Назва частини", add_link:"Додати ще посилання",
+  selected_k_of_n:(k, n) => `Вибрано ${k} із ${n}`,
+  dl_parts:n => n ? `Скачати (${partsW(n)})` : "Скачати",
+  dl_selected:n => `Скачати вибрані (${n})`,
+  fmt:"Формат", est:mb => `≈ ${fmtMb(mb)}`,
+  pl_found:n => `Це плейлист — ${n} відео`, pl_apply:"Формат і якість застосуються до всіх відео",
+  queued:"Додано до черги",
+  act_title:"Активність", hist_title:"Історія",
+  sec_running:"Качається", sec_queued:"У черзі", sec_failed:"Помилки",
+  retry_all:"Повторити всі невдалі", remove:"Прибрати",
+  act_empty:"Зараз нічого не качається", act_empty_hint:"Натисніть «Скачати», щоб додати книгу, пісню чи відео.",
+  hist_empty:"Історія порожня", hist_empty_hint:"Тут з’являться скачані книги, музика і відео.",
+  hist_empty_filter:"У цьому розділі поки нічого немає",
+  f_all:"Усі", f_books:"Книги", f_music:"Музика", f_video:"Відео",
+  m_open:"Відкрити", m_share:"Поділитися", m_remove:"Прибрати з історії", m_delete:"Видалити файл",
+  s_open:"Відкриється у програвачі", s_share:"Відкриється меню «Поділитися»", s_removed:"Прибрано з історії", s_deleted:"Файл видалено",
+  del_file_title:"Видалити файл?", del_file_msg:n => `Файл «${n}» буде видалено з пристрою.`,
+  add_parts:"Додати частини",
+  theme:"Тема", th_system:"Як у системі", th_light:"Світла", th_dark:"Темна",
+  notif_title:"Дозволити Tapedeck надсилати вам сповіщення?", notif_allow:"Дозволити", notif_deny:"Не дозволяти"
+};
+const F = {
+  parts_done:(a,b)=>`${a}/${b} частин готово`, pct:p=>`${p}%`, pct_eta:(p,e)=>`${p}% · ще ${e}`,
+  del_book_msg:n=>`Книгу «${n}» і всі її частини буде видалено зі списку.`,
+  del_part_msg:n=>`Частину «${n}» буде видалено зі списку. Скачаний файл теж буде видалено.`,
+  del_part_msg_nf:n=>`Частину «${n}» буде видалено зі списку.`,
+  part_number:n=>`${n}.`, quality_h:h=>`${h}p`,
+  ytdlp_ver:v=>`Версія: ${v}`, updated:v=>`Оновлено до версії ${v}`,
+  engine_failed:m=>`Рушій yt-dlp не запустився: ${m}`, probe_failed:(a,b)=>`${a}: ${b}`
+};
+const eta = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; return m > 10 && m < 20 ? c : d === 1 ? a : d >= 2 && d <= 4 ? b : c; };
+const partsW = n => `${n} ${plural(n, "частина", "частини", "частин")}`;
+const fmtMb = n => n >= 1000 ? `${(n / 1000).toFixed(1).replace(".", ",")} ГБ` : `${n < 10 ? String(Math.round(n * 10) / 10).replace(".", ",") : Math.round(n)} МБ`;
+function fmtAgo(m) {
+  if (m < 1440) return "Сьогодні";
+  if (m < 2880) return "Вчора";
+  const d = 13 - Math.floor(m / 1440);
+  return d >= 1 ? `${d} груд.` : `${30 + d} лист.`;
+}
+
+/* ---------- Sample data ---------- */
+const ERR_LONG = "ERROR: [youtube] Zt4mE2qYtAk: Unable to download webpage: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>); please report this issue on https://github.com/yt-dlp/yt-dlp/issues";
+const ERR_403 = "ERROR: unable to download video data: HTTP Error 403: Forbidden";
+const CLIP = [
+  "https://www.youtube.com/watch?v=Zt4mE2qYtAk",
+  "https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
+  "https://www.youtube.com/watch?v=low_res_demo"
+];
+let clipIdx = 0, uid = 100;
+const DEMO_URL = CLIP[0];
+
+function mkParts(bookId, specs, size, ago, sizes) {
+  return specs.map((sp, i) => {
+    const [st, x] = sp.split(":");
+    const d = {id: ++uid, kind:"book", bookId, name:`Частина ${i + 1}`, status:{D:"DONE",R:"RUNNING",Q:"QUEUED",F:"FAILED",C:"CANCELLED"}[st[0]], progress:0, eta:null, error:null, size:null, ago:0};
+    if (st[0] === "D") { d.size = sizes ? sizes[i] : size; d.ago = ago + (specs.length - i) * 3; }
+    if (st[0] === "R") { d.progress = +st.slice(1) || 40; d.eta = +x || 120; }
+    if (st[0] === "F") d.error = x === "403" ? ERR_403 : ERR_LONG;
+    return d;
+  });
+}
+function L(kind, name, status, o = {}) {
+  return {id: ++uid, kind, bookId:null, name, status, progress:o.p || 0, eta:o.eta ?? null, error:o.err || null, size:o.size ?? null, ago:o.ago ?? 0};
+}
+function fresh() {
+  uid = 100;
+  const dl = [
+    ...mkParts(1, ["D","D","D","R42:205","Q","Q","F","C"], 52, 25),
+    ...mkParts(2, ["D","D","D","D","F:403","F:403"], 44, 1700),
+    ...mkParts(3, ["D","D","D","D","D","D","D","D"], null, 4400, [52,51,52,51,52,51,52,51]),
+    ...mkParts(4, ["D","D","D","D"], 38, 8800),
+    ...mkParts(5, ["D","D","D","D","D"], 29, 17000),
+    L("music", "Вона", "RUNNING", {p:63, eta:41}),
+    L("music", "Обійми", "QUEUED"),
+    L("music", "Я так хочу", "FAILED", {err:ERR_403}),
+    L("music", "Стіна", "DONE", {size:7.4, ago:90}),
+    L("music", "Не питай", "DONE", {size:9.1, ago:2100}),
+    L("music", "Весна", "DONE", {size:5.8, ago:5200}),
+    L("music", "Відпусти", "CANCELLED", {ago:300}),
+    L("video", "Як працює інтернет — пояснення за 10 хвилин", "RUNNING", {p:18, eta:512}),
+    L("video", "Лекція 3. Структури даних", "QUEUED"),
+    L("video", "Огляд нової версії Android", "FAILED", {err:ERR_LONG}),
+    L("video", "Київ з висоти пташиного польоту", "DONE", {size:184, ago:180}),
+    L("video", "Лекція 2. Алгоритми", "DONE", {size:96, ago:3000}),
+    L("video", "Концерт просто неба, Львів", "CANCELLED", {ago:600})
+  ];
+  return {
+    stack:[{r:"activity"}],
+    books:[
+      {id:1,name:"Тіні забутих предків",author:"Михайло Коцюбинський"},
+      {id:2,name:"Лісова пісня",author:"Леся Українка"},
+      {id:3,name:"Захар Беркут",author:"Іван Франко"},
+      {id:4,name:"Intermezzo",author:"Михайло Коцюбинський"},
+      {id:5,name:"Маруся Чурай",author:null}
+    ],
+    dl, hist:{filter:"all"}, collapsed:{}, flow:null,
+    st:{version:"2025.11.12",updating:false,result:null},
+    dialog:null, menu:null, snack:null, engineFail:null, view:"app"
+  };
+}
+const sysDefault = () => ({folderSet:true, cell:false, warn:true, notif:true});
+let S = fresh(), sys = sysDefault(), sysTheme = "light", themePref = "system", activeScene = "act-main", uiScale = 1;
+const effTheme = () => themePref === "system" ? sysTheme : themePref;
+
+function newFlow(o = {}) {
+  return {
+    step:o.type ? 2 : 1, type:o.type || null, shareUrl:o.shareUrl || null, shareUsed:false,
+    bookSel:o.bookSel || "new", newName:"", newAuthor:"", pickBook:false, bookMode:"single",
+    bs:{url:"", probing:false, title:null},
+    bm:[{url:"", probing:false, title:null}],
+    bp:{url:"", probing:false, title:"", items:null},
+    musicMode:"single",
+    ms:{url:"", probing:false, found:null},
+    mp:{url:"", probing:false, folder:"", items:null},
+    v:{url:"", probing:false, format:"mp4", quality:"best", single:null, playlist:null}
+  };
+}
+
+/* ---------- Helpers ---------- */
+const cur = () => S.stack[S.stack.length - 1];
+const partsOf = id => S.dl.filter(d => d.kind === "book" && d.bookId === id);
+const isTop = () => ["activity","history","settings"].includes(cur().r);
+const anyActive = () => S.dl.some(d => d.status === "RUNNING" || d.status === "QUEUED");
+const getPath = path => path.split(".").reduce((o, k) => (o == null ? o : o[k]), S);
+function setPath(path, val) {
+  const k = path.split("."); let o = S;
+  for (let i = 0; i < k.length - 1; i++) o = o[k[i]];
+  o[k[k.length - 1]] = val;
+}
+function extractUrl(t) { const m = /https?:\/\/[^\s]+/i.exec(t || ""); return m ? m[0].replace(/[.,;)\]!?]+$/, "") : null; }
+const typeIcon = k => k === "book" ? "book" : k === "music" ? "music" : "video";
+const availableKeys = max => ["best", ...[1080,720,480,360].filter(h => h <= (max ?? Infinity)).map(String)];
+const FORMATS = [["mp4","MP4"],["webm","WebM"],["mp3","Тільки звук · MP3"],["m4a","Тільки звук · M4A"]];
+const isAudioFmt = f => f === "mp3" || f === "m4a";
+function estSize(v) {
+  if (!v.single || !v.single.sizeKnown) return null;
+  if (v.format === "mp3") return 14;
+  if (v.format === "m4a") return 9;
+  const base = {best:210, "1080":180, "720":120, "480":70, "360":45}[v.quality] || 120;
+  return Math.round((v.format === "webm" ? base * .85 : base) / 5) * 5;
+}
+
+/* ---------- Components ---------- */
+const btn = (label, act, a, o = {}) => `<button class="btn ${o.kind || "filled"}${o.full ? " full" : ""}" data-act="${act}" data-a="${esc(a ?? "")}"${o.disabled ? " disabled" : ""}>${esc(label)}</button>`;
+const tbtn = (label, act, a, disabled) => `<button class="tbtn" data-act="${act}" data-a="${esc(a ?? "")}"${disabled ? " disabled" : ""}>${esc(label)}</button>`;
+const tbtnI = (icon, label, act, a) => `<button class="tbtn" style="gap:8px;padding:0 16px 0 12px" data-act="${act}" data-a="${esc(a ?? "")}">${I(icon, 18)}${esc(label)}</button>`;
+const ib = (icon, label, act, a, o = {}) => `<button class="ib${o.s40 ? " s40" : ""}" aria-label="${esc(label)}" title="${esc(label)}" data-act="${act}" data-a="${esc(a ?? "")}"${o.disabled ? " disabled" : ""}>${I(icon)}</button>`;
+const cb = (on, act, a) => `<button class="cb${on ? " on" : ""}" role="checkbox" aria-checked="${!!on}" data-act="${act}" data-a="${esc(a ?? "")}"><span>${I("check", 16)}</span></button>`;
+const badge = (t, kind = "") => `<span class="badge ${kind}">${esc(t)}</span>`;
+function statusChip(st) { return badge(R.status[st], st === "FAILED" ? "error" : (st === "RUNNING" || st === "QUEUED") ? "active" : ""); }
+const lp = pct => pct == null ? `<div class="lp ind"><i></i></div>`
+  : `<div class="lp" role="progressbar" aria-valuenow="${pct}"><b style="width:${pct}%"></b><span class="trk"></span><em></em></div>`;
+function dlProgress(d) {
+  if (d.status !== "RUNNING") return "";
+  const p = Math.max(0, Math.min(100, Math.round(d.progress)));
+  return `<div class="col g4 full">${lp(p)}<div class="bs sub">${esc(d.eta != null ? F.pct_eta(p, eta(d.eta)) : F.pct(p))}</div></div>`;
+}
+const errText = d => d.status === "FAILED" && d.error ? `<div class="bs err clip4">${esc(d.error)}</div>` : "";
+function tf(o) {
+  const v = o.value ?? "";
+  return `<div class="tf${v !== "" ? " hv" : ""}${o.trail ? " trail" : ""}${o.w280 ? " w280" : ""}${o.disabled ? " dis" : ""}">
+    <input type="text" data-bind="${o.bind}" ${o.enter ? `data-enter="${o.enter}" data-enter-a="${esc(o.enterA ?? "")}"` : ""} value="${esc(v)}" ${o.disabled ? "disabled" : ""} autocomplete="off" spellcheck="false" aria-label="${esc(o.label)}">
+    <label>${esc(o.label)}</label>${o.trail || ""}</div>`;
+}
+const supp = (text, err) => text ? `<div class="bs sup${err ? " er" : ""}">${esc(text)}</div>` : "";
+function urlRow(bind, value, label, busy, act, a) {
+  const trail = `<span class="tr">${ib("paste", R.action_paste, "paste", bind, {disabled:busy})}</span>`;
+  return `<div class="row g8 full">
+    <div class="w1">${tf({bind, value, label:R.field_url, trail, disabled:busy, enter:act, enterA:a})}</div>
+    ${btn(label, act, a, {disabled: busy || !String(value).trim()})}</div>`;
+}
+const probeErr = t => t ? `<div class="bs pe clip3">${esc(t)}</div>` : "";
+const probing = busy => busy ? `<div class="col g4">${lp(null)}<div class="bs sub">${R.book_probing}</div></div>` : "";
+const banner = () => S.engineFail ? `<div class="bm err">${esc(F.engine_failed(S.engineFail))}</div>` : "";
+function segm(opts, sel, act) {
+  return `<div class="segm" role="radiogroup">${opts.map(([k, l]) => `<button role="radio" aria-checked="${k === sel}" class="${k === sel ? "on" : ""}" data-act="${act}" data-a="${k}">${k === sel ? I("check", 16) : ""}<span>${esc(l)}</span></button>`).join("")}</div>`;
+}
+function chipRow(items, selected, act, wrap) {
+  return `<div class="chips${wrap ? " wrap" : ""}" role="radiogroup">${items.map(([k, l]) => {
+    const on = k === selected;
+    return `<button class="chip${on ? " on" : ""}" role="radio" aria-checked="${on}" data-act="${act}" data-a="${k}">${on ? I("check", 18) : ""}<span>${esc(l)}</span></button>`;
+  }).join("")}</div>`;
+}
+const radio = (on, label, act, a) => `<button class="rr${on ? " on" : ""}" role="radio" aria-checked="${on}" data-act="${act}" data-a="${a}"><span class="rad"><b></b></span><span class="bl">${esc(label)}</span></button>`;
+function appBar(title, lead, actions = "", cls = "") {
+  const l = lead === "back" ? ib("back", R.action_back, "back") : lead === "close" ? ib("close", R.action_close, "closeFlow") : "";
+  return `<div class="appbar ${cls}">${l}<div class="t tl ell">${esc(title)}</div><div class="row act">${actions}</div></div>`;
+}
+const snackHtml = () => S.snack ? `<div class="snack" role="status">${esc(S.snack.text)}</div>` : "";
+const content = inner => `<div class="content${S.snack ? " sn" : ""}">${inner}${snackHtml()}</div>`;
+const fab = () => `<button class="fab" data-act="openFlow">${I("download")}<span>${N.fab_download}</span></button>`;
+
+/* ---------- Activity ---------- */
+function actItem(d, inGroup) {
+  const failed = d.status === "FAILED", run = d.status === "RUNNING";
+  const lead = inGroup ? "" : `<span class="ticon${failed ? " err" : ""}">${I(typeIcon(d.kind), 22)}</span>`;
+  let mid = `<div class="ts clip2">${esc(d.name)}</div>`;
+  if (run) mid += dlProgress(d);
+  else if (failed) mid += errText(d);
+  const acts = failed ? `<div class="row" style="margin-left:-12px">${tbtn(R.action_retry, "retryDl", d.id)}${tbtn(N.remove, "removeDl", d.id)}</div>` : "";
+  const right = failed ? "" : ib("close", R.action_cancel_download, "cancelDl", d.id, {s40:1});
+  return `<div class="arow${inGroup ? " in" : ""}${failed || run ? "" : " ctr"}">${lead}<div class="col w1 g4">${mid}${acts}</div>${right}</div>`;
+}
+function bookGroup(b, items, sec) {
+  const all = partsOf(b.id), done = all.filter(p => p.status === "DONE").length;
+  const key = sec + ":" + b.id, open = !S.collapsed[key];
+  return `<div class="card" style="overflow:hidden"><button class="ghead" aria-expanded="${open}" data-act="toggleGrp" data-a="${key}">
+    <span class="ticon">${I("book", 22)}</span><span class="ts w1 clip2">${esc(`${b.name} · ${done} з ${all.length}`)}</span>${I(open ? "expand_less" : "expand_more")}</button>
+    ${open ? items.map(d => actItem(d, true)).join("") : ""}</div>`;
+}
+function screenActivity() {
+  const secs = [["RUNNING", N.sec_running], ["QUEUED", N.sec_queued], ["FAILED", N.sec_failed]];
+  let h = banner(), any = false;
+  for (const [st, title] of secs) {
+    const items = S.dl.filter(d => d.status === st);
+    if (!items.length) continue;
+    any = true;
+    h += `<div class="sech"><div class="tm">${title}</div><div class="bs sub">${items.length}</div></div>`;
+    const seen = new Set();
+    for (const d of items) {
+      if (d.kind !== "book") { h += `<div class="card">${actItem(d, false)}</div>`; continue; }
+      if (seen.has(d.bookId)) continue;
+      seen.add(d.bookId);
+      h += bookGroup(S.books.find(b => b.id === d.bookId), items.filter(x => x.bookId === d.bookId), st);
+    }
+  }
+  return content(`${any ? "" : `<div class="empty"><div class="tl">${N.act_empty}</div><div class="bm">${N.act_empty_hint}</div></div>`}
+    <div class="scroll" style="padding:0 16px 96px;display:flex;flex-direction:column;gap:8px">${h}</div>${fab()}`);
+}
+
+/* ---------- History ---------- */
+function histItems() {
+  const out = [];
+  for (const b of S.books) {
+    const ps = partsOf(b.id), done = ps.filter(p => p.status === "DONE");
+    if (!done.length && ps.some(p => p.status === "RUNNING" || p.status === "QUEUED")) continue;
+    out.push({t:"book", ago:ps.length ? Math.min(...(done.length ? done : ps).map(p => p.ago)) : 0, b, total:ps.length, done:done.length, size:done.reduce((a, p) => a + (p.size || 0), 0)});
+  }
+  for (const d of S.dl) if (d.kind !== "book" && (d.status === "DONE" || d.status === "CANCELLED")) out.push({t:d.kind, ago:d.ago || 0, d});
+  return out.sort((a, b) => a.ago - b.ago);
+}
+function histRow(it) {
+  if (it.t === "book") {
+    const b = it.b, cnt = it.done === it.total && it.total > 0 ? partsW(it.total) : `${it.done} з ${partsW(it.total)}`;
+    return `<button class="card" data-act="openBook" data-a="${b.id}"><div class="row g12" style="padding:14px 16px">
+      <span class="ticon" style="width:48px;height:48px;border-radius:12px">${I("book", 26)}</span>
+      <div class="col w1" style="gap:2px"><div class="tm clip2">${esc(b.name)}</div>${b.author ? `<div class="bm sub">${esc(b.author)}</div>` : ""}
+      <div class="bs sub">${esc([cnt, it.size > 0 ? fmtMb(it.size) : null, fmtAgo(it.ago)].filter(Boolean).join(" · "))}</div></div>${I("chevron")}</div></button>`;
+  }
+  const d = it.d, cancelled = d.status === "CANCELLED";
+  const sub = cancelled ? R.status.CANCELLED : `${fmtMb(d.size)} · ${fmtAgo(d.ago)}`;
+  return `<div class="card${cancelled ? " muted" : ""}"><div class="hrow"><span class="ticon">${I(typeIcon(d.kind), 22)}</span>
+    <div class="col w1" style="gap:2px"><div class="ts clip2">${esc(d.name)}</div><div class="bs sub">${esc(sub)}</div></div>
+    ${cancelled ? tbtn(R.action_retry, "retryDl", d.id) : ""}${ib("more", R.action_more, "histMenu", d.id, {s40:1})}</div></div>`;
+}
+function screenHistory() {
+  const f = S.hist.filter, all = histItems();
+  const list = all.filter(it => f === "all" || it.t === f);
+  const chips = chipRow([["all", N.f_all], ["book", N.f_books], ["music", N.f_music], ["video", N.f_video]], f, "setFilter");
+  const emptyTxt = all.length === 0 ? [N.hist_empty, N.hist_empty_hint] : [N.hist_empty_filter, ""];
+  return content(`<div style="position:absolute;left:0;right:0;top:0;padding:0 16px 8px;z-index:2;background:var(--surface)">${chips}</div>
+    ${list.length ? "" : `<div class="empty" style="top:48px"><div class="tl">${emptyTxt[0]}</div>${emptyTxt[1] ? `<div class="bm">${emptyTxt[1]}</div>` : ""}</div>`}
+    <div class="scroll" style="top:48px;padding:4px 16px 96px;display:flex;flex-direction:column;gap:8px">${list.map(histRow).join("")}</div>${fab()}`);
+}
+
+/* ---------- Book ---------- */
+function screenBook() {
+  const b = S.books.find(x => x.id === cur().id);
+  if (!b) return "";
+  const parts = partsOf(b.id);
+  const partCards = parts.map((p, i) => {
+    const first = i === 0, last = i === parts.length - 1;
+    const sub = p.status === "DONE" ? `<div class="bs sub">${esc(`${fmtMb(p.size)} · ${fmtAgo(p.ago)}`)}</div>` : "";
+    return `<div class="card"><div class="col g6" style="padding:12px">
+      <div class="row g8"><div class="ts">${F.part_number(i + 1)}</div><div class="ts w1 clip2">${esc(p.name)}</div>${statusChip(p.status)}</div>
+      ${sub}${dlProgress(p)}${errText(p)}
+      <div class="row">
+        ${ib("up", R.action_move_up, "moveUp", p.id, {s40:1, disabled:first})}
+        ${ib("down", R.action_move_down, "moveDown", p.id, {s40:1, disabled:last})}
+        ${ib("edit", R.action_edit, "renamePart", p.id, {s40:1})}
+        ${ib("del", R.action_delete, "delPart", p.id, {s40:1})}
+        ${p.status === "QUEUED" || p.status === "RUNNING" ? ib("close", R.action_cancel_download, "cancelPart", p.id, {s40:1}) : ""}
+        ${p.status === "FAILED" || p.status === "CANCELLED" ? `<span style="margin-left:auto">${tbtn(R.action_retry, "retryPart", p.id)}</span>` : ""}
+      </div></div></div>`;
+  }).join("");
+  return `${appBar(b.name, "back", ib("more", R.action_more, "menu"))}
+    ${content(`<div class="scroll pad">${banner()}
+      <div class="card"><div class="row" style="padding:8px 4px 8px 16px"><div class="col w1"><div class="tm">${esc(b.name)}</div>${b.author ? `<div class="bm">${esc(b.author)}</div>` : ""}</div>${ib("edit", R.action_edit, "editBook")}</div></div>
+      ${partCards}</div>`)}
+    <div class="col g8" style="padding:8px 16px;flex:none">${btn(N.add_parts, "addParts", "", {full:true})}</div>`;
+}
+
+/* ---------- Settings ---------- */
+function screenSettings() {
+  const st = S.st, blocked = anyActive();
+  return content(`<div class="scroll pad" style="gap:16px">${banner()}
+      <div class="card"><div class="col" style="padding:16px 16px 8px"><div class="ts" style="margin-bottom:4px">${N.theme}</div>
+        ${radio(themePref === "system", N.th_system, "setThemePref", "system")}${radio(themePref === "light", N.th_light, "setThemePref", "light")}${radio(themePref === "dark", N.th_dark, "setThemePref", "dark")}</div></div>
+      <div class="card"><div class="row g12" style="padding:16px"><div class="col w1"><div class="ts">${R.settings_folder}</div>
+        <div class="bm">${sys.folderSet ? "Audiobooks" : R.settings_folder_none}</div></div>
+        ${btn(sys.folderSet ? R.settings_folder_change : R.settings_folder_choose, "pickFolder")}</div></div>
+      <div class="card"><div class="row g12" style="padding:16px"><div class="col w1"><div class="ts">${R.settings_mobile_warning}</div>
+        <div class="bs">${R.settings_mobile_warning_hint}</div></div>
+        <button class="sw${sys.warn ? " on" : ""}" role="switch" aria-checked="${sys.warn}" aria-label="${R.settings_mobile_warning}" data-act="toggleWarn"><i></i></button></div></div>
+      <div class="card"><div class="col g8" style="padding:16px">
+        <div class="ts">${R.settings_ytdlp}</div>
+        <div class="bm">${esc(F.ytdlp_ver(st.version ?? R.settings_version_unknown))}</div>
+        <div class="row">${btn(st.updating ? R.settings_updating : R.settings_update, "updateYt", "", {disabled:st.updating || blocked})}</div>
+        ${blocked ? `<div class="bs">${R.settings_update_blocked}</div>` : ""}
+        ${st.updating ? lp(null) : ""}
+        ${st.result ? `<div class="bm">${esc(st.result)}</div>` : ""}</div></div>
+      <div class="bs">${R.settings_hint}</div>
+      <div class="card"><div class="col g8" style="padding:16px">
+        <div class="ts">${R.settings_about}</div><div class="bs">${R.settings_license}</div>
+        <div class="row">${tbtn(R.settings_source, "openSource")}</div></div></div>
+    </div>`);
+}
+
+/* ---------- New download flow ---------- */
+function flowStep1(f) {
+  const types = [["book", N.t_book, N.t_book_hint], ["music", N.t_music, N.t_music_hint], ["video", N.t_video, N.t_video_hint]];
+  return `${appBar(N.flow_title, "close")}
+    ${content(`<div class="scroll pad" style="gap:12px">
+      ${f.shareUrl ? `<div class="linkrow">${I("link", 20)}<div class="col w1"><div class="lm">${N.shared_link}</div><div class="bs ell">${esc(f.shareUrl)}</div></div></div>` : ""}
+      <div class="tl" style="padding:8px 0 4px">${N.flow_what}</div>
+      ${types.map(([k, t, hint]) => `<button class="tcard${f.type === k ? " sel" : ""}" data-act="pickType" data-a="${k}"><span class="tic">${I(typeIcon(k), 28)}</span>
+        <span class="col w1" style="gap:2px"><span class="tm">${t}</span><span class="bm hint">${hint}</span></span>${I("chevron")}</button>`).join("")}</div>`)}`;
+}
+function bookSelector(f) {
+  const isNew = f.bookSel === "new", book = isNew ? null : S.books.find(b => b.id === f.bookSel);
+  let h = `<button class="selff" data-act="pickBook" aria-haspopup="listbox"><span class="fl">${N.book_label}</span><span class="bl ell">${esc(isNew ? R.books_new : book.name)}</span>${I("expand_more")}</button>`;
+  if (isNew) {
+    h += tf({bind:"flow.newName", value:f.newName, label:R.field_name}) + supp(f.newName.trim() ? "" : N.required, false);
+    h += tf({bind:"flow.newAuthor", value:f.newAuthor, label:R.field_author_optional});
+  } else h += supp(N.book_append(partsOf(book.id).length));
+  return h;
+}
+function formBook(f) {
+  const isNew = f.bookSel === "new", base = isNew ? 0 : partsOf(f.bookSel).length;
+  let h = bookSelector(f) + segm([["single", N.seg_one_part], ["multi", N.seg_multi], ["playlist", N.seg_playlist]], f.bookMode, "setBookMode"), n = 0;
+  if (f.bookMode === "single") {
+    const o = f.bs;
+    h += urlRow("flow.bs.url", o.url, R.action_find, o.probing, "fProbe", "bs") + probing(o.probing) + probeErr(o.err);
+    if (o.title != null) { n = 1; h += `<div class="card"><div class="col g8" style="padding:12px">${tf({bind:"flow.bs.title", value:o.title, label:N.part_name})}</div></div>`; }
+  } else if (f.bookMode === "multi") {
+    let k = 0;
+    h += f.bm.map((r, i) => {
+      if (r.title != null) {
+        k++; n++;
+        return `<div class="row g4"><div class="ts" style="width:30px;flex:none;text-align:right;padding-right:4px">${F.part_number(base + k)}</div>
+          <div class="col w1" style="gap:2px">${tf({bind:`flow.bm.${i}.title`, value:r.title, label:N.part_name})}</div>
+          ${ib("up", R.action_move_up, "moveItem", `bm:${i}:u`, {s40:1, disabled:i === 0})}${ib("down", R.action_move_down, "moveItem", `bm:${i}:d`, {s40:1, disabled:i === f.bm.length - 1})}${ib("close", R.action_delete, "delRow", i, {s40:1})}</div>`;
+      }
+      return `<div class="col g4"><div class="row g8">${f.bm.length > 1 ? `<div style="width:30px;flex:none"></div>` : ""}<div class="w1">${tf({bind:`flow.bm.${i}.url`, value:r.url, label:R.field_url, trail:`<span class="tr">${ib("paste", R.action_paste, "paste", `flow.bm.${i}.url`, {disabled:r.probing})}</span>`, disabled:r.probing, enter:"fProbe", enterA:`bm.${i}`})}</div>
+        ${btn(R.action_find, "fProbe", `bm.${i}`, {disabled:r.probing || !r.url.trim()})}${f.bm.length > 1 ? ib("close", R.action_delete, "delRow", i, {s40:1}) : ""}</div>${r.probing || r.err ? `<div style="padding-left:${f.bm.length > 1 ? 38 : 0}px">${probing(r.probing)}${probeErr(r.err)}</div>` : ""}</div>`;
+    }).join("");
+    h += `<div class="row">${tbtnI("add", N.add_link, "addRow")}</div>`;
+  } else {
+    const o = f.bp;
+    h += urlRow("flow.bp.url", o.url, R.action_find, o.probing, "fProbe", "bp") + probing(o.probing);
+    if (o.items) {
+      const sel = o.items.filter(i => i.checked).length; n = sel;
+      h += `<div class="tm" style="padding-top:4px">${esc(R.playlist_title_format(o.title))}</div>
+        <div class="row">${cb(sel === o.items.length, "setAllItems", `bp:${sel === o.items.length ? 0 : 1}`)}<span class="bl w1" style="padding:0 4px">${R.playlist_select_all}</span><span class="bs sub">${esc(N.selected_k_of_n(sel, o.items.length))}</span></div>`;
+      h += o.items.map((it, i) => `<div class="row">${cb(it.checked, "togItem", `bp.items.${i}`)}<div class="w1">${tf({bind:`flow.bp.items.${i}.title`, value:it.title, label:N.part_name})}</div>
+        ${ib("up", R.action_move_up, "moveItem", `bp.items:${i}:u`, {s40:1, disabled:i === 0})}${ib("down", R.action_move_down, "moveItem", `bp.items:${i}:d`, {s40:1, disabled:i === o.items.length - 1})}</div>`).join("");
+    }
+  }
+  return {h, label:N.dl_parts(n), disabled:n === 0 || (isNew && !f.newName.trim())};
+}
+function formMusic(f) {
+  let h = segm([["single", N.seg_one_song], ["playlist", N.seg_playlist]], f.musicMode, "setMusicMode"), label = R.action_download, disabled = true;
+  if (f.musicMode === "single") {
+    const o = f.ms;
+    h += urlRow("flow.ms.url", o.url, R.action_find, o.probing, "fProbe", "ms") + probing(o.probing) + probeErr(o.err);
+    if (o.found) {
+      disabled = !o.found.name.trim();
+      h += `<div class="card"><div class="col g8" style="padding:12px">${tf({bind:"flow.ms.found.name", value:o.found.name, label:R.field_name})}${tf({bind:"flow.ms.found.artist", value:o.found.artist, label:R.field_artist_optional})}</div></div>`;
+    }
+  } else {
+    const o = f.mp;
+    h += urlRow("flow.mp.url", o.url, R.action_find, o.probing, "fProbe", "mp") + probing(o.probing);
+    if (o.items) {
+      const sel = o.items.filter(i => i.checked).length;
+      label = N.dl_selected(sel); disabled = sel === 0;
+      h += tf({bind:"flow.mp.folder", value:o.folder, label:R.field_folder_optional});
+      h += o.items.map((it, i) => `<div class="row">${cb(it.checked, "togItem", `mp.items.${i}`)}<div class="w1">${tf({bind:`flow.mp.items.${i}.name`, value:it.name, label:R.field_name})}</div></div>`).join("");
+    }
+  }
+  return {h, label, disabled};
+}
+function formVideo(f) {
+  const v = f.v;
+  let h = urlRow("flow.v.url", v.url, R.action_find, v.probing, "fProbe", "v") + probing(v.probing) + probeErr(v.err), label = R.action_download, disabled = true;
+  const audio = isAudioFmt(v.format), fmt = `<div class="col g4"><div class="ll">${N.fmt}</div>${chipRow(FORMATS, v.format, "setFmt", true)}</div>`;
+  if (v.single) {
+    const keys = v.single.qualities, est = estSize(v);
+    disabled = !v.single.name.trim();
+    h += `<div class="card"><div class="col g12" style="padding:12px">${tf({bind:"flow.v.single.name", value:v.single.name, label:R.field_name})}${fmt}
+      ${audio ? "" : `<div class="col g4"><div class="ll">${R.video_quality_label}</div>${chipRow(keys.map(k => [k, k === "best" ? R.video_quality_best : F.quality_h(k)]), v.quality, "setQuality", true)}</div>`}
+      ${est != null ? `<div class="bs sub">${esc(N.est(est))}</div>` : ""}</div></div>`;
+  }
+  if (v.playlist) {
+    label = `Скачати всі (${v.playlist.count})`; disabled = false;
+    h += `<div class="card"><div class="col g12" style="padding:12px"><div class="ts">${esc(N.pl_found(v.playlist.count))}</div>${fmt}
+      ${audio ? "" : `<div class="col g4"><div class="ll">${R.video_quality_label}</div>${chipRow(availableKeys(null).map(k => [k, k === "best" ? R.video_quality_best : F.quality_h(k)]), v.quality, "setQuality", true)}</div>`}
+      <div class="bs sub">${N.pl_apply}</div></div></div>`;
+  }
+  return {h, label, disabled};
+}
+function flowStep2(f) {
+  const form = f.type === "book" ? formBook(f) : f.type === "music" ? formMusic(f) : formVideo(f);
+  const tname = {book:N.t_book, music:N.t_music, video:N.t_video}[f.type];
+  return `${appBar(N.flow_title, "close")}
+    ${content(`<div class="scroll pad" style="gap:12px">
+      <div class="row g8" style="padding:0 0 2px 4px"><span class="ticon" style="width:32px;height:32px">${I(typeIcon(f.type), 18)}</span><div class="tm w1">${tname}</div>${tbtn(N.flow_change, "toStep1")}</div>
+      ${form.h}</div>`)}
+    <div class="col g8" style="padding:8px 16px;flex:none">${btn(form.label, "submit", "", {full:true, disabled:form.disabled})}</div>`;
+}
+const screenFlow = () => S.flow.step === 1 ? flowStep1(S.flow) : flowStep2(S.flow);
+
+function screenShareNone() {
+  return `${appBar(N.flow_title, "close")}<div class="col" style="padding:24px;gap:16px"><div class="bl">${R.share_no_url}</div><div class="row">${btn(R.action_close, "closeFlow")}</div></div>`;
+}
+
+/* ---------- Overlays ---------- */
+function dialogHtml() {
+  const d = S.dialog; if (!d) return "";
+  let title, body, ok, cancel = tbtn(R.action_cancel, "dlgCancel"), cls = "";
+  switch (d.type) {
+    case "book":
+      title = R.edit_book_title;
+      body = `<div class="col g8">${tf({bind:"dialog.name", value:d.name, label:R.field_name, w280:true, enter:"dlgOk"})}${tf({bind:"dialog.author", value:d.author, label:R.field_author_optional, w280:true, enter:"dlgOk"})}</div>`;
+      ok = tbtn(R.action_save, "dlgOk", "", !d.name.trim()); break;
+    case "rename":
+      title = R.part_rename_title;
+      body = tf({bind:"dialog.name", value:d.name, label:R.field_name, w280:true, enter:"dlgOk"});
+      ok = tbtn(R.action_save, "dlgOk", "", !d.name.trim()); break;
+    case "delPart": {
+      const p = S.dl.find(x => x.id === d.id);
+      title = R.part_delete_title; body = esc(p.status === "DONE" ? F.del_part_msg(p.name) : F.del_part_msg_nf(p.name));
+      ok = tbtn(R.action_delete, "dlgOk"); break;
+    }
+    case "delBook": {
+      const b = S.books.find(x => x.id === d.id);
+      title = R.delete_book_title;
+      body = `<div>${esc(F.del_book_msg(b.name))}</div><div class="row">${cb(d.files, "toggleDlgFiles")}<span class="bm">${R.delete_book_files}</span></div>`;
+      ok = tbtn(R.action_delete, "dlgOk"); break;
+    }
+    case "delFile": {
+      const x = S.dl.find(y => y.id === d.id);
+      title = N.del_file_title; body = esc(N.del_file_msg(x.name)); ok = tbtn(R.action_delete, "dlgOk"); break;
+    }
+    case "mobile":
+      title = R.mobile_data_title;
+      body = `<div class="col g12"><div>${R.mobile_data_text}</div>
+        <div class="row" style="cursor:pointer" data-act="toggleDont">${cb(d.dont, "toggleDont")}<span class="bm" style="margin-left:8px">${R.mobile_data_dont_show}</span></div></div>`;
+      ok = tbtn(R.action_ok, "dlgOk"); break;
+    case "notif":
+      cls = " sys"; title = N.notif_title; body = "";
+      ok = tbtn(N.notif_allow, "dlgOk"); cancel = tbtn(N.notif_deny, "dlgCancel");
+      return `<div class="scrim" data-self></div><div class="dwrap"><div class="dialog sys" role="alertdialog" aria-label="${esc(title)}"><div style="display:flex;justify-content:center;color:var(--on-surface-variant)">${I("bell")}</div><h3>${esc(title)}</h3><div class="acts">${ok}${cancel}</div></div></div>`;
+  }
+  return `<div class="scrim" data-act="dlgCancel" data-self></div>
+    <div class="dwrap"><div class="dialog${cls}" role="alertdialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="body">${body}</div><div class="acts">${cancel}${ok}</div></div></div>`;
+}
+
+function sheetHtml() {
+  if (!(S.flow && S.flow.pickBook)) return "";
+  const f = S.flow;
+  const row = (id, name, sub, icon) => `<button class="lrow" style="display:flex;align-items:center;gap:16px" data-act="setBookSel" data-a="${id}">
+    <span class="ticon">${I(icon, 22)}</span><span class="col w1"><span class="bl ell">${esc(name)}</span>${sub ? `<span class="bs sub ell">${esc(sub)}</span>` : ""}</span>${f.bookSel === (id === "new" ? "new" : +id) ? I("check") : ""}</button>`;
+  return `<div class="scrim" data-act="closePick" data-self></div>
+    <div class="sheet" role="dialog"><div class="handle"><i></i></div><div class="inner">
+      <div class="tm">${N.book_label}</div>
+      <div class="list">${row("new", R.books_new, "", "add")}${S.books.map(b => row(b.id, b.name, `${b.author ? b.author + " · " : ""}${partsW(partsOf(b.id).length)}`, "book")).join("")}</div></div></div>`;
+}
+
+function menuHtml() {
+  const m = S.menu; if (!m) return "";
+  if (m.kind === "book") return `<div class="scrim" style="background:transparent" data-act="closeMenu" data-self></div>
+    <div class="menu" role="menu"><button role="menuitem" data-act="deleteBookMenu">${R.book_menu_delete}</button></div>`;
+  const d = S.dl.find(x => x.id === m.id); if (!d) return "";
+  const items = d.status === "CANCELLED" ? [["rm", N.m_remove, "close"]] : [["open", N.m_open, "open"], ["share", N.m_share, "share"], ["rm", N.m_remove, "close"], ["del", N.m_delete, "del"]];
+  const top = Math.max(96, Math.min(m.top, 915 - 24 - items.length * 48 - 16 - 8));
+  return `<div class="scrim" style="background:transparent" data-act="closeMenu" data-self></div>
+    <div class="menu wide" role="menu" style="top:${top}px">${items.map(([k, l, ic]) => `<button role="menuitem" data-act="hist_${k}" data-a="${d.id}">${I(ic, 20)}${l}</button>`).join("")}</div>`;
+}
+
+/* ---------- Launcher icon (res/drawable/ic_launcher_foreground.xml) ---------- */
+const FG = `<path fill="#F2E6D0" d="M29,34 h50 a4,4 0 0 1 4,4 v32 a4,4 0 0 1 -4,4 h-50 a4,4 0 0 1 -4,-4 v-32 a4,4 0 0 1 4,-4 z"/>
+<path fill="#E8743B" d="M32,38 h44 a2,2 0 0 1 2,2 v18 a2,2 0 0 1 -2,2 h-44 a2,2 0 0 1 -2,-2 v-18 a2,2 0 0 1 2,-2 z"/>
+<path fill="#F2E6D0" d="M32,41 h44 v1.6 h-44 z"/>
+<path fill="#1E2A38" d="M42,44 h24 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-24 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 z"/>
+<path fill="#F2E6D0" d="M40.5,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 z M59.5,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 z"/>
+<path fill="#1E2A38" d="M43,50 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 z M62,50 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 z"/>
+<path fill="#D6C6A8" d="M36,74 L40,65 H68 L72,74 Z"/>
+<path fill="#1E2A38" d="M45.6,70 a1.4,1.4 0 1 0 2.8,0 a1.4,1.4 0 1 0 -2.8,0 z M59.6,70 a1.4,1.4 0 1 0 2.8,0 a1.4,1.4 0 1 0 -2.8,0 z"/>`;
+const MONO = `<path fill-rule="evenodd" d="M29,34 h50 a4,4 0 0 1 4,4 v32 a4,4 0 0 1 -4,4 h-50 a4,4 0 0 1 -4,-4 v-32 a4,4 0 0 1 4,-4 z M42,44 h24 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-24 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 z M40,65 H68 L71,72 H37 Z"/>
+<path fill-rule="evenodd" d="M40.5,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 z M43,50 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 z M59.5,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 z M62,50 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 z"/>`;
+const adaptive = (size, radius) => `<div class="ico" style="width:${size}px;height:${size}px;border-radius:${radius}"><svg viewBox="18 18 72 72" aria-label="Tapedeck">${FG}</svg></div>`;
+const mono = (size, radius, bg, fg) => `<div class="ico" style="width:${size}px;height:${size}px;border-radius:${radius};background:${bg}"><svg viewBox="18 18 72 72" style="fill:${fg}">${MONO}</svg></div>`;
+const logoSvg = size => `<svg width="${size}" height="${size}" viewBox="18 18 72 72" aria-label="logo.svg"><rect x="18" y="18" width="72" height="72" rx="16" fill="#1E2A38"/>${FG}</svg>`;
+
+function statusBar(light) {
+  return `<div class="sb" style="color:${light ? "#fff" : "var(--on-surface)"}"><span>9:41</span>
+    <span class="r"><svg width="14" height="14" viewBox="0 0 24 24"><path d="${ICONS.wifi}"/></svg><svg width="12" height="12" viewBox="0 0 24 24"><path d="${ICONS.sig}"/></svg><svg width="14" height="14" viewBox="0 0 24 24"><path d="${ICONS.bat}"/></svg></span></div>`;
+}
+function homeHtml() {
+  const ph = n => Array.from({length:n}, () => `<div class="app-i"><div class="ph"></div></div>`).join("");
+  return `<div class="home"><div class="clock">9:41</div>
+    <div class="grid">${ph(3)}
+      <button class="app-i" data-act="openApp" aria-label="Tapedeck"><span class="ico" style="width:56px;height:56px;border-radius:50%;display:block">${`<svg viewBox="18 18 72 72" style="width:100%;height:100%;display:block">${FG}</svg>`}</span><span>Tapedeck</span></button>
+      ${ph(8)}</div>
+    <div class="dock">${ph(4)}</div></div>`;
+}
+function shadeHtml() {
+  const item = (txt, pct) => `<div class="notif"><div class="napp"><span class="si"><svg viewBox="0 0 24 24"><path d="${ICONS.stat}"/></svg></span><span>Tapedeck</span><span>· зараз</span></div>
+    <div class="tt">${R.app_name}</div><div class="tx">${esc(txt)}</div><div style="margin-top:6px">${lp(pct)}</div></div>`;
+  return `<div class="shade" data-act="openApp" data-self><div class="head"><b>9:41</b><span>нд, 13 груд.</span></div>
+    ${item(R.notification_waiting, null)}${item("Частина 3", 42)}${item("Як працює інтернет — пояснення за 10 хвилин", 18)}</div>`;
+}
+function labHtml() {
+  return `<div class="lab"><div class="tm">Іконка застосунку</div>
+    <h4>Adaptive icon (фон #1E2A38 + foreground) у різних масках</h4>
+    <div class="rowi">${[["коло","50%"],["squircle","32%"],["закруглений","22%"],["квадрат","6%"]].map(([n,r]) => `<div>${adaptive(72, r)}<div class="cap">${n}</div></div>`).join("")}</div>
+    <h4>Тематична (monochrome) іконка Android 13+</h4>
+    <div class="rowi"><div>${mono(72,"50%","#D0BCFF","#381E72")}<div class="cap">світла</div></div><div>${mono(72,"50%","#4F378B","#EADDFF")}<div class="cap">темна</div></div></div>
+    <h4>Повне полотно 108dp (штрихова лінія — безпечна зона 66dp)</h4>
+    <div style="position:relative;width:216px;height:216px"><svg viewBox="0 0 108 108" width="216" height="216"><rect width="108" height="108" fill="#1E2A38"/>${FG}<circle cx="54" cy="54" r="33" fill="none" stroke="#fff" stroke-dasharray="3 2" stroke-width=".6" opacity=".7"/><rect x="18" y="18" width="72" height="72" fill="none" stroke="#fff" stroke-width=".4" opacity=".4"/></svg></div>
+    <h4>docs/logo.svg</h4><div class="rowi">${logoSvg(96)}${logoSvg(48)}${logoSvg(32)}</div></div>`;
+}
+
+/* ---------- Render ---------- */
+const TAB_BAR = [["activity","activity",N.nav_activity],["history","history",N.nav_history],["settings","settings",R.action_settings]];
+let lastKey = "";
+function render() {
+  const phone = document.getElementById("phone");
+  phone.dataset.theme = effTheme();
+  const c = cur();
+  const key = c.r + (c.id || "") + S.view + (S.flow ? S.flow.step + "" + S.flow.type + S.flow.bookMode : "");
+  const sc = phone.querySelector(".scroll"), sl = phone.querySelector(".sheet .list");
+  const keep = key === lastKey ? {sc:sc && sc.scrollTop, sl:sl && sl.scrollTop} : {};
+  const f = document.activeElement, bind = f && f.dataset && f.dataset.bind, selS = bind ? f.selectionStart : 0;
+  lastKey = key;
+
+  let body = "", top = isTop();
+  if (S.view === "app") {
+    if (top) {
+      const tab = c.r;
+      const act = tab === "activity" && S.dl.some(d => d.status === "FAILED") ? tbtn(N.retry_all, "retryAll") : "";
+      body = appBar(tab === "activity" ? N.act_title : tab === "history" ? N.hist_title : R.settings_title, null, act, "topl") +
+        (tab === "activity" ? screenActivity() : tab === "history" ? screenHistory() : screenSettings()) +
+        `<nav class="nav">${TAB_BAR.map(([r, ic, l]) =>
+          `<button class="${tab === r ? "on" : ""}" role="tab" aria-selected="${tab === r}" data-act="tab" data-a="${r}"><span class="ind">${I(ic)}</span><span class="lm">${l}</span></button>`).join("")}</nav>`;
+    } else if (c.r === "book") body = screenBook();
+    else if (c.r === "flow") body = screenFlow();
+    else if (c.r === "shareNone") body = screenShareNone();
+  }
+  phone.innerHTML = `<div class="app${top ? " top" : ""}">${body}</div>${S.view === "home" ? homeHtml() : S.view === "shade" ? shadeHtml() : S.view === "lab" ? labHtml() : ""}
+    ${S.view === "app" ? menuHtml() + sheetHtml() + dialogHtml() : ""}${statusBar(S.view === "home" || S.view === "shade")}
+    <div class="gest" data-act="gestureBack" style="color:${S.view === "home" || S.view === "shade" ? "#fff" : "var(--on-surface)"}" title="Системна навігація «Назад»"><i></i></div>`;
+
+  const sc2 = phone.querySelector(".scroll"), sl2 = phone.querySelector(".sheet .list");
+  if (keep.sc != null && sc2) sc2.scrollTop = keep.sc;
+  if (keep.sl != null && sl2) sl2.scrollTop = keep.sl;
+  if (bind) { const el = phone.querySelector(`[data-bind="${bind}"]`); if (el) { el.focus(); try { el.setSelectionRange(selS, selS); } catch (e) {} } }
+  renderSide();
+}
+
+/* ---------- Snackbar ---------- */
+let snackTimer;
+function snack(text) {
+  S.snack = {text}; clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => { S.snack = null; render(); }, 4000);
+}
+
+/* ---------- Gate: folder -> notification permission -> mobile-data dialog ---------- */
+let pendingGate = null;
+function gate(fn) {
+  if (!sys.folderSet) { snack(R.storage_pick_needed); return; }
+  if (!sys.notif) { pendingGate = fn; S.dialog = {type:"notif"}; return; }
+  if (sys.cell && sys.warn) { pendingGate = fn; S.dialog = {type:"mobile", dont:false}; return; }
+  fn();
+}
+
+/* ---------- Probing (fake yt-dlp) ---------- */
+function onUrl(bind) {
+  const m = /^(flow\.(?:bs|ms|v|bm\.\d+))\.url$/.exec(bind); if (!m) return;
+  const o = getPath(m[1]); o.err = null;
+  if (m[1].endsWith("bs") || m[1].includes("bm.")) o.title = null;
+  else if (m[1].endsWith("ms")) o.found = null;
+  else { o.single = null; o.playlist = null; }
+}
+const probeTimers = {};
+function fProbe(key) {
+  const f = S.flow, o = getPath("flow." + key);
+  if (!f || !o || o.probing) return;
+  const url = extractUrl(o.url);
+  if (!url) { o.err = R.invalid_url; snack(R.invalid_url); return; }
+  o.probing = true; o.err = null;
+  if (key === "bs") o.title = null;
+  if (key === "bp") o.items = null;
+  if (key === "ms") o.found = null;
+  if (key === "mp") o.items = null;
+  if (key === "v") { o.single = null; o.playlist = null; o.quality = "best"; }
+  if (key.startsWith("bm.")) o.title = null;
+  clearTimeout(probeTimers[key]);
+  probeTimers[key] = setTimeout(() => { finishProbe(key, url); render(); }, 1400);
+}
+function finishProbe(key, url) {
+  const f = S.flow, o = f && getPath("flow." + key);
+  if (!o) return;
+  o.probing = false;
+  if (/fail/i.test(url)) { o.err = F.probe_failed(R.MSG_FAILED, "ERROR: Unsupported URL: " + url); snack(o.err); return; }
+  const isList = /list/i.test(url);
+  if (isList && (key === "bs" || key.startsWith("bm."))) { f.bookMode = "playlist"; f.bp.url = o.url; finishProbe("bp", url); return; }
+  if (isList && key === "ms") { f.musicMode = "playlist"; f.mp.url = o.url; finishProbe("mp", url); return; }
+  const base = f.bookSel === "new" ? 0 : partsOf(f.bookSel).length;
+  if (key === "bs") o.title = `Частина ${base + 1}`;
+  else if (key.startsWith("bm.")) o.title = `Частина ${base + +key.split(".")[1] + 1}`;
+  else if (key === "bp") { o.title = "Тіні забутих предків — аудіокнига"; o.items = Array.from({length:isList ? 8 : 1}, (_, i) => ({title:`Частина ${base + i + 1}`, checked:true})); }
+  else if (key === "ms") o.found = {name:"Не питай", artist:""};
+  else if (key === "mp") { o.folder = "Кращі пісні 90-х"; o.items = ["Вона","Обійми","Стіна","Я так хочу","Відпусти","Не питай"].slice(0, isList ? 6 : 1).map(n => ({name:n, checked:true})); }
+  else if (key === "v") {
+    if (/list/i.test(url)) o.playlist = {count:14};
+    else o.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(/low/i.test(url) ? 480 : 1080), sizeKnown:!/low/i.test(url)};
+  }
+}
+
+/* ---------- Submit ---------- */
+const push = (d) => S.dl.push(Object.assign({id:++uid, bookId:null, status:"QUEUED", progress:0, eta:null, error:null, size:null, ago:0}, d));
+function doSubmit() {
+  const f = S.flow;
+  if (f.type === "book") {
+    let id = f.bookSel;
+    if (id === "new") { id = Math.max(0, ...S.books.map(b => b.id)) + 1; S.books.unshift({id, name:f.newName.trim(), author:f.newAuthor.trim() || null}); }
+    const titles = f.bookMode === "single" ? [f.bs.title] : f.bookMode === "multi" ? f.bm.filter(r => r.title != null).map(r => r.title) : f.bp.items.filter(i => i.checked).map(i => i.title);
+    titles.forEach(t => push({kind:"book", bookId:id, name:t.trim() || "без назви"}));
+  } else if (f.type === "music") {
+    if (f.musicMode === "single") push({kind:"music", name:f.ms.found.name.trim() || "без назви"});
+    else f.mp.items.filter(i => i.checked).forEach(i => push({kind:"music", name:i.name.trim() || "без назви"}));
+  } else {
+    if (f.v.single) push({kind:"video", name:f.v.single.name.trim() || "без назви"});
+    else for (let i = 1; i <= f.v.playlist.count; i++) push({kind:"video", name:`Відео ${i} з плейлиста`});
+  }
+  S.flow = null; S.stack = [{r:"activity"}]; snack(N.queued);
+}
+
+/* ---------- Actions ---------- */
+const reQueue = ps => ps.forEach(p => { p.status = "QUEUED"; p.error = null; p.progress = 0; });
+function closeFlowNow() { S.flow = null; if (S.stack.length > 1) S.stack.pop(); else S.stack = [{r:"activity"}]; S.snack = null; }
+function moveIn(spec) {
+  const [path, i, dir] = spec.split(":"), l = getPath("flow." + path), a = +i, b = dir === "u" ? a - 1 : a + 1;
+  if (b >= 0 && b < l.length) [l[a], l[b]] = [l[b], l[a]];
+}
+const ACT = {
+  tab: r => { S.stack = [{r}]; S.snack = null; S.menu = null; },
+  back: () => {
+    if (cur().r === "flow" && S.flow.step === 2) { S.flow.step = 1; return; }
+    if (cur().r === "flow" || cur().r === "shareNone") { closeFlowNow(); return; }
+    if (S.stack.length > 1) S.stack.pop(); S.snack = null;
+  },
+  gestureBack: () => {
+    if (S.view !== "app") { S.view = "app"; return; }
+    if (S.dialog) { ACT.dlgCancel(); return; }
+    if (S.flow && S.flow.pickBook) { S.flow.pickBook = false; return; }
+    if (S.menu) { S.menu = null; return; }
+    if (S.stack.length > 1) ACT.back(); else if (cur().r !== "activity") S.stack = [{r:"activity"}];
+  },
+  openApp: () => { S.view = "app"; },
+  openFlow: () => { S.flow = newFlow(); S.stack.push({r:"flow"}); },
+  addParts: () => { S.flow = newFlow({type:"book", bookSel:cur().id}); S.stack.push({r:"flow"}); },
+  closeFlow: () => closeFlowNow(),
+  toStep1: () => { S.flow.step = 1; },
+  pickType: k => {
+    const f = S.flow; f.type = k; f.step = 2;
+    if (f.shareUrl && !f.shareUsed) {
+      f.shareUsed = true; const u = f.shareUrl;
+      if (k === "book") { f.bs.url = u; fProbe("bs"); }
+      else if (k === "music") { f.ms.url = u; fProbe("ms"); }
+      else { f.v.url = u; fProbe("v"); }
+    }
+  },
+  setBookMode: m => { S.flow.bookMode = m; },
+  setMusicMode: m => { S.flow.musicMode = m; },
+  pickBook: () => { S.flow.pickBook = true; },
+  closePick: () => { S.flow.pickBook = false; },
+  setBookSel: id => { S.flow.bookSel = id === "new" ? "new" : +id; S.flow.pickBook = false; },
+  addRow: () => S.flow.bm.push({url:"", probing:false, title:null}),
+  delRow: i => { S.flow.bm.splice(+i, 1); if (!S.flow.bm.length) S.flow.bm.push({url:"", probing:false, title:null}); },
+  fProbe: key => fProbe(key),
+  paste: bind => { setPath(bind, CLIP[clipIdx++ % CLIP.length]); onUrl(bind); },
+  togItem: p => { const it = getPath("flow." + p); it.checked = !it.checked; },
+  setAllItems: a => { const [p, v] = a.split(":"); getPath("flow." + p).items.forEach(i => { i.checked = v === "1"; }); },
+  moveItem: spec => moveIn(spec),
+  setFmt: k => { S.flow.v.format = k; },
+  setQuality: k => { S.flow.v.quality = k; },
+  submit: () => gate(doSubmit),
+
+  setFilter: k => { S.hist.filter = k; },
+  openBook: id => { S.stack.push({r:"book", id:+id}); },
+  histMenu: (id, el) => {
+    let top = 200;
+    try { const r = el.getBoundingClientRect(), p = document.getElementById("phone").getBoundingClientRect(); top = (r.bottom - p.top) / uiScale - 8; } catch (e) {}
+    S.menu = {kind:"hist", id:+id, top};
+  },
+  hist_open: () => { S.menu = null; snack(N.s_open); },
+  hist_share: () => { S.menu = null; snack(N.s_share); },
+  hist_rm: id => { S.menu = null; S.dl = S.dl.filter(x => x.id !== +id); snack(N.s_removed); },
+  hist_del: id => { S.menu = null; S.dialog = {type:"delFile", id:+id}; },
+  toggleGrp: key => { S.collapsed[key] = !S.collapsed[key]; },
+  retryAll: () => gate(() => { const ps = S.dl.filter(d => d.status === "FAILED"); reQueue(ps); snack(N.queued); }),
+  cancelDl: id => { const p = S.dl.find(x => x.id === +id); p.status = "CANCELLED"; p.progress = 0; },
+  retryDl: id => gate(() => { reQueue([S.dl.find(x => x.id === +id)]); snack(N.queued); }),
+  removeDl: id => { S.dl = S.dl.filter(x => x.id !== +id); },
+
+  menu: () => { S.menu = {kind:"book"}; }, closeMenu: () => { S.menu = null; },
+  deleteBookMenu: () => { S.menu = null; S.dialog = {type:"delBook", id:cur().id, files:false}; },
+  toggleDlgFiles: () => { S.dialog.files = !S.dialog.files; },
+  toggleDont: () => { S.dialog.dont = !S.dialog.dont; },
+  editBook: () => { const b = S.books.find(x => x.id === cur().id); S.dialog = {type:"book", name:b.name, author:b.author || ""}; },
+  renamePart: id => { const p = S.dl.find(x => x.id === +id); S.dialog = {type:"rename", id:+id, name:p.name}; },
+  delPart: id => { S.dialog = {type:"delPart", id:+id}; },
+  moveUp: id => movePart(+id, -1), moveDown: id => movePart(+id, 1),
+  retryPart: id => gate(() => reQueue([S.dl.find(x => x.id === +id)])),
+  cancelPart: id => { const p = S.dl.find(x => x.id === +id); p.status = "CANCELLED"; p.progress = 0; },
+  dlgCancel: () => {
+    const d = S.dialog; S.dialog = null;
+    if (d && d.type === "mobile") pendingGate = null;
+    if (d && d.type === "notif") { const fn = pendingGate; pendingGate = null; if (fn) { const keep = sys.notif; sys.notif = true; gate(fn); sys.notif = keep; } }
+  },
+  dlgOk: () => {
+    const d = S.dialog; if (!d) return;
+    if (d.type === "book") {
+      if (!d.name.trim()) return;
+      const b = S.books.find(x => x.id === cur().id); b.name = d.name.trim(); b.author = d.author.trim() || null; S.dialog = null;
+    } else if (d.type === "rename") { if (!d.name.trim()) return; S.dl.find(x => x.id === d.id).name = d.name.trim(); S.dialog = null; }
+    else if (d.type === "delPart") { S.dl = S.dl.filter(x => x.id !== d.id); S.dialog = null; }
+    else if (d.type === "delBook") { S.dl = S.dl.filter(x => x.bookId !== d.id); S.books = S.books.filter(b => b.id !== d.id); S.dialog = null; S.stack.pop(); }
+    else if (d.type === "delFile") { S.dl = S.dl.filter(x => x.id !== d.id); S.dialog = null; snack(N.s_deleted); }
+    else if (d.type === "notif") { sys.notif = true; S.dialog = null; const fn = pendingGate; pendingGate = null; if (fn) gate(fn); }
+    else if (d.type === "mobile") { if (d.dont) sys.warn = false; S.dialog = null; const fn = pendingGate; pendingGate = null; if (fn) fn(); }
+  },
+  setThemePref: v => { themePref = v; },
+  pickFolder: () => { sys.folderSet = true; },
+  toggleWarn: () => { sys.warn = !sys.warn; },
+  updateYt: () => {
+    S.st.updating = true; S.st.result = null;
+    setTimeout(() => { S.st.updating = false; const newer = S.st.version !== "2025.12.20"; S.st.result = newer ? F.updated("2025.12.20") : R.settings_up_to_date; S.st.version = "2025.12.20"; render(); }, 2200);
+  },
+  openSource: () => snack("Відкриється https://github.com/andrii-shpontak/tapedeck у браузері")
+};
+function movePart(id, dir) {
+  const p = S.dl.find(x => x.id === id), sibs = partsOf(p.bookId), i = sibs.indexOf(p), q = sibs[i + dir];
+  if (!q) return;
+  const a = S.dl.indexOf(p), b = S.dl.indexOf(q); [S.dl[a], S.dl[b]] = [S.dl[b], S.dl[a]];
+}
+
+/* ---------- Events ---------- */
+document.addEventListener("click", e => {
+  const el = e.target.closest("#phone [data-act]");
+  if (!el || el.disabled) return;
+  if (el.hasAttribute("data-self") && e.target !== el) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  e.stopPropagation(); fn(el.dataset.a, el); render();
+});
+document.addEventListener("input", e => {
+  const b = e.target.dataset && e.target.dataset.bind; if (!b || !e.target.closest("#phone")) return;
+  setPath(b, e.target.value); onUrl(b); render();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.dataset && e.target.dataset.enter) { const fn = ACT[e.target.dataset.enter]; if (fn) { fn(e.target.dataset.enterA); render(); } }
+  if (e.key === "Escape" && S.dialog) { ACT.dlgCancel(); render(); }
+});
+
+/* ---------- Scenes (sidebar) ---------- */
+const to = (...routes) => { S.stack = routes; };
+const flow = (o, fn) => { S.stack = [{r:"activity"}, {r:"flow"}]; S.flow = newFlow(o); if (fn) fn(S.flow); };
+const bookView = id => to({r:"history"}, {r:"book", id});
+const partId = (bookId, i) => partsOf(bookId)[i].id;
+const PL_ITEMS = ["Вона","Обійми","Стіна","Я так хочу","Відпусти","Не питай"];
+const noActive = () => { S.dl = S.dl.filter(d => d.status !== "RUNNING" && d.status !== "QUEUED"); };
+const bpItems = (n, off) => Array.from({length:n}, (_, i) => ({title:`Частина ${i + 1}`, checked:!off.includes(i)}));
+const G = {a:"1. Активність", h:"2. Історія", s1:"3. Скачати · крок 1", b:"4. Скачати · Аудіокнига", m:"5. Скачати · Музика", v:"6. Скачати · Відео", bk:"7. Книга (з Історії)", set:"8. Налаштування", sh:"9. Поділитися → Tapedeck", d:"10. Діалоги та система", i:"11. Іконка та сповіщення"};
+const SCENES = [
+  {g:G.a, id:"act-main", t:"Качається, черга, помилки", fn(){ to({r:"activity"}); }, note:"Книжкові частини згруповано під заголовком «Назва · 3 з 8»; групу можна згорнути. Угорі — «Повторити всі невдалі», бо є помилки."},
+  {g:G.a, id:"act-collapsed", t:"Групи книг згорнуті", fn(){ to({r:"activity"}); S.collapsed = {"RUNNING:1":true, "QUEUED:1":true, "FAILED:1":true, "FAILED:2":true}; }},
+  {g:G.a, id:"act-failed", t:"Лише помилки", fn(){ S.dl = S.dl.filter(d => d.status !== "RUNNING" && d.status !== "QUEUED"); to({r:"activity"}); }},
+  {g:G.a, id:"act-running", t:"Лише поточні (без помилок)", fn(){ S.dl = S.dl.filter(d => d.status !== "FAILED"); to({r:"activity"}); }},
+  {g:G.a, id:"act-empty", t:"Порожній стан", fn(){ S.dl = S.dl.filter(d => !["RUNNING","QUEUED","FAILED"].includes(d.status)); to({r:"activity"}); }},
+  {g:G.a, id:"act-engine", t:"Банер помилки рушія", fn(){ S.engineFail = "libpython.zip.so не знайдено"; to({r:"activity"}); }},
+
+  {g:G.h, id:"hist-all", t:"Усі: книги, музика, відео", fn(){ to({r:"history"}); }, note:"Найновіше зверху. Книга — одна картка; скасовані елементи приглушені, з «Повторити». ⋮ — меню дій над файлом."},
+  {g:G.h, id:"hist-books", t:"Фільтр «Книги»", fn(){ S.hist.filter = "book"; to({r:"history"}); }},
+  {g:G.h, id:"hist-music", t:"Фільтр «Музика»", fn(){ S.hist.filter = "music"; to({r:"history"}); }},
+  {g:G.h, id:"hist-video", t:"Фільтр «Відео»", fn(){ S.hist.filter = "video"; to({r:"history"}); }},
+  {g:G.h, id:"hist-menu", t:"Меню ⋮ (відкрити, поділитися, …)", fn(){ to({r:"history"}); const d = S.dl.find(x => x.name === "Стіна"); S.menu = {kind:"hist", id:d.id, top:300}; }},
+  {g:G.h, id:"hist-delfile", t:"Діалог «Видалити файл?»", fn(){ to({r:"history"}); S.dialog = {type:"delFile", id:S.dl.find(x => x.name === "Київ з висоти пташиного польоту").id}; }},
+  {g:G.h, id:"hist-empty", t:"Порожня історія", fn(){ S.dl = S.dl.filter(d => !["DONE","CANCELLED"].includes(d.status)); S.books = []; to({r:"history"}); }},
+  {g:G.h, id:"hist-book-nodone", t:"Книга без готових частин («0 з 3 частин»)", fn(){ S.books.unshift({id:6, name:"Камінний хрест", author:"Василь Стефаник"}); S.dl.push(...mkParts(6, ["F","F","F"])); to({r:"history"}); }, note:"Книга без частин у черзі чи на скачуванні лишається в Історії, щоб її можна було відкрити й видалити; помилкові частини водночас видно в Активності."},
+  {g:G.h, id:"hist-empty-filter", t:"Порожній фільтр", fn(){ S.dl = S.dl.filter(d => d.kind !== "music"); S.hist.filter = "music"; to({r:"history"}); }},
+
+  {g:G.s1, id:"new-step1", t:"Крок 1: «Що качаємо?»", fn(){ flow(); }, note:"Повноекранний потік із ✕. Натискання на картку веде на крок 2."},
+  {g:G.s1, id:"new-step1-back", t:"Крок 1 після «Змінити» (вибрано відео)", fn(){ flow({type:"video"}, f => { f.step = 1; }); }},
+
+  {g:G.b, id:"bk-single", t:"Одна частина: порожньо (нова книга)", fn(){ flow({type:"book"}); }, note:"Спершу «Книга»: Нова книга або наявна. Для нової обов’язкова «Назва», «Автор» — ні."},
+  {g:G.b, id:"bk-single-probing", t:"Одна частина: перевірка посилання", fn(){ flow({type:"book"}, f => { f.newName = "Камінний хрест"; f.bs.url = DEMO_URL; f.bs.probing = true; }); }},
+  {g:G.b, id:"bk-single-found", t:"Одна частина: знайдено назву", fn(){ flow({type:"book"}, f => { f.newName = "Камінний хрест"; f.newAuthor = "Василь Стефаник"; f.bs.url = DEMO_URL; f.bs.title = "Частина 1"; }); }},
+  {g:G.b, id:"bk-noname", t:"Нова книга без назви (кнопка неактивна)", fn(){ flow({type:"book"}, f => { f.bs.url = DEMO_URL; f.bs.title = "Частина 1"; }); }},
+  {g:G.b, id:"bk-multi", t:"Кілька частин: знайдено / перевірка / порожній рядок", fn(){ flow({type:"book"}, f => { f.bookMode = "multi"; f.newName = "Камінний хрест"; f.bm = [{url:DEMO_URL, probing:false, title:"Частина 1"}, {url:DEMO_URL, probing:false, title:"Частина 2"}, {url:CLIP[2], probing:true, title:null}, {url:"", probing:false, title:null}]; }); }},
+  {g:G.b, id:"bk-multi-error", t:"Кілька частин: помилка перевірки в рядку", fn(){ flow({type:"book"}, f => { f.bookMode = "multi"; f.newName = "Камінний хрест"; f.bm = [{url:DEMO_URL, probing:false, title:"Частина 1"}, {url:"https://example.com/fail", probing:false, title:null, err:F.probe_failed(R.MSG_FAILED, "ERROR: Unsupported URL: https://example.com/fail")}, {url:"", probing:false, title:null}]; }); }, note:"Помилка лишається під рядком (до 3 рядків), поки не змінити посилання або не натиснути «Знайти» знову."},
+  {g:G.b, id:"bk-multi-empty", t:"Кілька частин: порожньо", fn(){ flow({type:"book"}, f => { f.bookMode = "multi"; }); }},
+  {g:G.b, id:"bk-playlist", t:"Плейлист: порожньо", fn(){ flow({type:"book"}, f => { f.bookMode = "playlist"; f.newName = "Камінний хрест"; }); }},
+  {g:G.b, id:"bk-playlist-review", t:"Плейлист: список, «Вибрано K із N»", fn(){ flow({type:"book"}, f => { f.bookMode = "playlist"; f.newName = "Камінний хрест"; f.bp.url = CLIP[1]; f.bp.title = "Тіні забутих предків — аудіокнига"; f.bp.items = bpItems(8, [3, 6]); }); }, note:"Усі позначені за замовчуванням; назви редагуються, порядок змінюється ↑ ↓."},
+  {g:G.b, id:"bk-existing", t:"Додати до наявної книги (з екрана книги)", fn(){ to({r:"history"}, {r:"book", id:3}); ACT.addParts(); }, note:"Відкривається з «Додати частини» на екрані книги: вибрана книга, нові частини додадуться в кінець."},
+  {g:G.b, id:"bk-existing-multi", t:"Наявна книга: кілька частин", fn(){ to({r:"history"}, {r:"book", id:3}); ACT.addParts(); S.flow.bookMode = "multi"; S.flow.bm = [{url:DEMO_URL, probing:false, title:"Частина 9"}, {url:"", probing:false, title:null}]; }},
+  {g:G.b, id:"bk-picker", t:"Вибір книги (bottom sheet)", fn(){ flow({type:"book"}, f => { f.pickBook = true; }); }},
+
+  {g:G.m, id:"mu-single", t:"Одна пісня: порожньо", fn(){ flow({type:"music"}); }},
+  {g:G.m, id:"mu-probing", t:"Одна пісня: перевірка", fn(){ flow({type:"music"}, f => { f.ms.url = DEMO_URL; f.ms.probing = true; }); }},
+  {g:G.m, id:"mu-single-found", t:"Одна пісня: назва + виконавець", fn(){ flow({type:"music"}, f => { f.ms.url = DEMO_URL; f.ms.found = {name:"Не питай", artist:""}; }); }},
+  {g:G.m, id:"mu-playlist", t:"Плейлист: список і «Тека»", fn(){ flow({type:"music"}, f => { f.musicMode = "playlist"; f.mp.url = CLIP[1]; f.mp.folder = "Кращі пісні 90-х"; f.mp.items = PL_ITEMS.map((n, i) => ({name:n, checked:i !== 4})); }); }},
+
+  {g:G.v, id:"vi-empty", t:"Порожньо", fn(){ flow({type:"video"}); }},
+  {g:G.v, id:"vi-probing", t:"Перевірка", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.probing = true; }); }},
+  {g:G.v, id:"vi-single", t:"Один ролик: MP4, усі якості, ≈ розмір", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; f.v.quality = "720"; }); }, note:"Розмір «≈ N МБ» залежить від формату й якості."},
+  {g:G.v, id:"vi-webm", t:"Один ролик: WebM", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.format = "webm"; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); }},
+  {g:G.v, id:"vi-audio", t:"Лише звук (M4A): якість прихована", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.format = "m4a"; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); }},
+  {g:G.v, id:"vi-partial", t:"Лише ≤480p, розмір невідомий", fn(){ flow({type:"video"}, f => { f.v.url = CLIP[2]; f.v.quality = "480"; f.v.single = {name:"Старий архівний запис", qualities:availableKeys(480), sizeKnown:false}; }); }, note:"Якості 1080p і 720p недоступні й не показуються; рядка з розміром немає, бо він невідомий."},
+  {g:G.v, id:"vi-playlist", t:"Плейлист: «Скачати всі (14)»", fn(){ flow({type:"video"}, f => { f.v.url = CLIP[1]; f.v.playlist = {count:14}; }); }},
+
+  {g:G.bk, id:"book-all", t:"Усі статуси частин", fn(){ bookView(1); }, note:"Знизу «Додати частини». «Повторити» — на невдалих і скасованих частинах."},
+  {g:G.bk, id:"book-done", t:"Повністю скачана книга", fn(){ bookView(3); }},
+  {g:G.bk, id:"book-menu", t:"Меню ⋮ («Видалити книгу»)", fn(){ bookView(1); S.menu = {kind:"book"}; }},
+  {g:G.bk, id:"book-delete", t:"Діалог «Видалити книгу?»", fn(){ bookView(1); S.dialog = {type:"delBook", id:1, files:true}; }},
+  {g:G.bk, id:"book-edit", t:"Діалог «Редагувати книгу»", fn(){ bookView(1); S.dialog = {type:"book", name:"Тіні забутих предків", author:"Михайло Коцюбинський"}; }},
+  {g:G.bk, id:"part-rename", t:"Діалог «Назва частини»", fn(){ bookView(1); S.dialog = {type:"rename", id:partId(1, 2), name:"Частина 3"}; }},
+  {g:G.bk, id:"part-del-done", t:"Видалити частину (з файлом)", fn(){ bookView(1); S.dialog = {type:"delPart", id:partId(1, 0)}; }},
+  {g:G.bk, id:"part-del-nofile", t:"Видалити частину (без файлу)", fn(){ bookView(1); S.dialog = {type:"delPart", id:partId(1, 5)}; }},
+
+  {g:G.set, id:"set-main", t:"Усе налаштовано (тема «Як у системі»)", fn(){ noActive(); to({r:"settings"}); }, note:"Перемикайте «Тему»: макет телефону змінюється одразу. «Як у системі» слідує за перемикачем теми ліворуч."},
+  {g:G.set, id:"set-theme-dark", t:"Тема «Темна»", fn(){ noActive(); themePref = "dark"; to({r:"settings"}); }},
+  {g:G.set, id:"set-theme-light", t:"Тема «Світла» (система темна)", fn(){ noActive(); sysTheme = "dark"; themePref = "light"; to({r:"settings"}); }},
+  {g:G.set, id:"set-nofolder", t:"Теку не вибрано, версія невідома", fn(){ sys.folderSet = false; S.st.version = null; noActive(); to({r:"settings"}); }},
+  {g:G.set, id:"set-updating", t:"Оновлення yt-dlp (йде)", fn(){ S.st.updating = true; noActive(); to({r:"settings"}); }},
+  {g:G.set, id:"set-updated", t:"Результат оновлення", fn(){ S.st.result = F.updated("2025.12.20"); S.st.version = "2025.12.20"; noActive(); to({r:"settings"}); }},
+  {g:G.set, id:"set-blocked", t:"Оновлення заблоковане (йде завантаження)", fn(){ to({r:"settings"}); }},
+  {g:G.set, id:"set-engine", t:"Банер помилки рушія", fn(){ S.engineFail = "libpython.zip.so не знайдено"; to({r:"settings"}); }},
+
+  {g:G.sh, id:"share-ok", t:"Поділитися → Tapedeck: крок 1 з посиланням", fn(){ S.stack = [{r:"flow"}]; S.flow = newFlow({shareUrl:"https://www.youtube.com/watch?v=Zt4mE2qYtAk&feature=share"}); }, note:"Посилання вже підставлено; після вибору типу воно потрапляє у відповідне поле й одразу перевіряється."},
+  {g:G.sh, id:"share-playlist", t:"Поділитися плейлистом", fn(){ S.stack = [{r:"flow"}]; S.flow = newFlow({shareUrl:CLIP[1]}); }, note:"Для «Музики» й «Аудіокниги» режим сам перемикається на «Плейлист»."},
+  {g:G.sh, id:"share-none", t:"Посилання не знайдено", fn(){ S.stack = [{r:"shareNone"}]; }},
+
+  {g:G.d, id:"mobile-dlg", t:"Діалог «Мобільний інтернет»", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); S.dialog = {type:"mobile", dont:false}; }, note:"Живий режим: увімкніть «Лише мобільний інтернет» ліворуч і натисніть «Скачати»."},
+  {g:G.d, id:"notif-dlg", t:"Системний запит дозволу на сповіщення", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); S.dialog = {type:"notif"}; }, note:"Малюється умовно (системний діалог Android 13+). Живий режим: вимкніть «Дозвіл на сповіщення» ліворуч."},
+  {g:G.d, id:"snack-queued", t:"Snackbar «Додано до черги»", fn(){ to({r:"activity"}); S.snack = {text:N.queued}; }, note:"Показується на «Активності» після «Скачати» (кнопка FAB піднімається над snackbar)."},
+  {g:G.d, id:"snack-folder", t:"Snackbar: спершу оберіть теку", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.single = {name:"Тест", qualities:availableKeys(1080), sizeKnown:true}; }); S.snack = {text:R.storage_pick_needed}; }, note:"Живий режим: вимкніть «Теку обрано» ліворуч і натисніть «Скачати»."},
+  {g:G.d, id:"snack-probe", t:"Snackbar: помилка перевірки", fn(){ flow({type:"video"}, f => { f.v.url = "https://example.com/fail"; f.v.err = F.probe_failed(R.MSG_FAILED, "ERROR: Unsupported URL: https://example.com/fail"); }); S.snack = {text:F.probe_failed(R.MSG_FAILED, "ERROR: Unsupported URL: https://example.com/fail")}; }},
+  {g:G.d, id:"snack-invalid", t:"Snackbar: це не схоже на посилання", fn(){ flow({type:"music"}, f => { f.ms.url = "не посилання"; }); S.snack = {text:R.invalid_url}; }},
+
+  {g:G.i, id:"home", t:"Іконка на домашньому екрані", fn(){ S.view = "home"; }, note:"Натисніть іконку, щоб відкрити застосунок."},
+  {g:G.i, id:"lab", t:"Іконка: маски, monochrome, logo.svg", fn(){ S.view = "lab"; }},
+  {g:G.i, id:"shade", t:"Сповіщення про завантаження", fn(){ S.view = "shade"; }, note:"NotificationCompat: ic_stat_download, заголовок «Tapedeck», текст = назва файлу (або «Готуюсь до завантаження…»), прогрес 0–100 або невизначений, ongoing, канал «Завантаження» (IMPORTANCE_LOW)."}
+];
+function applyScene(id) {
+  const sc = SCENES.find(s => s.id === id); if (!sc) return;
+  Object.keys(probeTimers).forEach(k => clearTimeout(probeTimers[k]));
+  S = fresh(); sys = sysDefault(); pendingGate = null; activeScene = id; themePref = "system"; clearTimeout(snackTimer);
+  sc.fn(); lastKey = ""; render();
+  document.getElementById("caption").textContent = sc.note || "";
+}
+
+/* ---------- Sidebar ---------- */
+function renderSide() {
+  const side = document.getElementById("side");
+  if (side.dataset.built) {
+    side.querySelectorAll(".scene").forEach(b => b.classList.toggle("on", b.dataset.id === activeScene));
+    side.querySelectorAll("[data-theme-btn]").forEach(b => b.classList.toggle("on", b.dataset.themeBtn === sysTheme));
+    side.querySelector("#t-folder").checked = sys.folderSet; side.querySelector("#t-cell").checked = sys.cell; side.querySelector("#t-notif").checked = sys.notif;
+    return;
+  }
+  side.dataset.built = "1";
+  let g = "", h = `<h1>Tapedeck</h1><div class="sub">Клікабельний макет екранів застосунку (Jetpack Compose + Material 3). Без збірки, офлайн.</div>
+    <h2>Тема системи (прев’ю)</h2><div class="seg"><button data-theme-btn="light">Світла</button><button data-theme-btn="dark">Темна</button></div>
+    <div class="note">Це тема «системи» для режиму «Як у системі». Вибір у «Налаштування → Тема» має пріоритет. Код вмикає dynamic color на Android 12+; тут — базова схема Material 3.</div>
+    <h2>Стан системи</h2>
+    <label class="chk"><input type="checkbox" id="t-folder"> Теку для завантажень обрано</label>
+    <label class="chk"><input type="checkbox" id="t-notif"> Дозвіл на сповіщення надано</label>
+    <label class="chk"><input type="checkbox" id="t-cell"> Лише мобільний інтернет (діалог перед скачуванням, якщо попередження ввімкнено)</label>
+    <div class="note">Живі посилання: у полі міститься <b>list</b> — плейлист; <b>low</b> — ролик до 480p без оцінки розміру; <b>fail</b> — помилка перевірки; без http — «Це не схоже на посилання». Іконка вставки циклічно підставляє приклади.</div>`;
+  for (const s of SCENES) {
+    if (s.g !== g) { g = s.g; h += `<h2>${esc(g)}</h2>`; }
+    h += `<button class="scene" data-id="${s.id}">${esc(s.t)}</button>`;
+  }
+  h += `<details><summary>Припущення (assumptions)</summary><ul>
+    <li>Палітра: baseline Material 3 зі стандартних значень <code>lightColorScheme()/darkColorScheme()</code> (без нових брендових кольорів); значення відтворено за пам’яттю токенів, можливі розбіжності в 1–2 відтінках.</li>
+    <li>Dynamic color увімкнено в коді, тут його не симулюємо. Шрифт — Roboto (системний на Android).</li>
+    <li>Висота рядка статусу — 32 px, жестова панель — 24 px; NavigationBar = 80 + 24 px інсет; Extended FAB — 56 px, піднімається над snackbar.</li>
+    <li>Крок 1 потоку: натискання на картку одразу веде на крок 2 (без окремої «Далі»); повернутися можна через «Змінити» або «Назад».</li>
+    <li>Порядок у кроці 2 «Аудіокнига»: «Книга» (+ «Назва»/«Автор» для нової), далі перемикач режимів, далі посилання. Кнопка внизу: «Скачати (N частин)».</li>
+    <li>Нова книга створюється лише в момент «Скачати» (після гейту); поки потік відкрито, нічого не зберігається. Закриття ✕ скидає введене без підтвердження.</li>
+    <li>Режим «Кілька частин»: кожен рядок перевіряється окремо кнопкою «Знайти» (або Enter); у рядку з результатом — номер, назва, ↑ ↓ і видалення. Номер = позиція серед знайдених рядків із урахуванням наявних частин книги.</li>
+    <li>Якщо перевірка в режимі «Одна частина» / «Кілька частин» / «Одна пісня» повертає плейлист, режим сам стає «Плейлист» з цим посиланням (у макеті — посилання з «list»); для посилання на одне відео в режимі «Плейлист» з’являється список із одного елемента.</li>
+    <li>Оцінка розміру = найкращий відеопотік у межах вибраної якості + найкращий аудіопотік (для «Тільки звук» — лише аудіо); якщо розмір будь-якого потрібного потоку невідомий (у макеті — посилання з <b>low</b>), рядок не показується. Розмір у списках — розмір збереженого файлу в МБ (1 МБ = 1 000 000 байт); тривалість не показується.</li>
+    <li>Для плейлиста відео налаштування «Формат/Якість» спільні для всіх; доступність якостей не фільтрується (невідома наперед).</li>
+    <li>Новододані завантаження стають «У черзі» наприкінці списку «У черзі» (черга FIFO); прогрес живих завантажень не рухається.</li>
+    <li>Група книги в «Активності» з’являється в кожній секції, де є її частини; у заголовку «Назва · скачано з усього» (напр. «3 з 8»). Згорнутий стан запам’ятовується окремо для секції.</li>
+    <li>Книга є в «Історії», доки жодна її частина не в черзі й не качається, або коли є хоч одна готова частина; картка показує «8 частин · 412 МБ» або «3 з 8 частин · …» (без готових — «0 з 3 частин», розмір не показується). Дата — найновішої частини.</li>
+    <li>Помилка перевірки лишається текстом під полем чи рядком (колір помилки, до 3 рядків: повідомлення + рядок ERROR від yt-dlp) і додатково з’являється в snackbar; зникає, коли змінити посилання або почати нову перевірку.</li>
+    <li>Скасовані книжкові частини в «Історії» окремо не показуються (лише в екрані книги); скасовані музика/відео — приглушені з «Повторити».</li>
+    <li>Повторити з «Історії» переносить елемент назад в «Активність» (у чергу).</li>
+    <li>«Відкрити» й «Поділитися» — системні дії; тут показується лише підказка snackbar. «Прибрати з історії» лишає файл; «Видалити файл» запитує підтвердження.</li>
+    <li>Тема: вибір зберігається лише на час перегляду сцени (скидається на «Як у системі» при зміні сцени).</li>
+    <li>Запит дозволу на сповіщення — системний діалог Android 13+; тут намальований умовно. Вибір теки (SAF) не малюється: «Обрати/Змінити» ставить назву «Audiobooks», скасований вибір показує snackbar.</li>
+    <li>Назви треків/відео, помилки yt-dlp, версії yt-dlp, розміри й дати — приклади, не з коду. Поточна дата в макеті — 13 грудня.</li>
+    <li>Системна кнопка «Назад» — смужка внизу телефону; DropdownMenu розташовано під іконкою ⋮.</li>
+  </ul></details>`;
+  side.innerHTML = h;
+  side.addEventListener("click", e => {
+    const s = e.target.closest(".scene"); if (s) applyScene(s.dataset.id);
+    const t = e.target.closest("[data-theme-btn]"); if (t) { sysTheme = t.dataset.themeBtn; render(); }
+  });
+  side.addEventListener("change", e => {
+    if (e.target.id === "t-folder") sys.folderSet = e.target.checked;
+    if (e.target.id === "t-cell") sys.cell = e.target.checked;
+    if (e.target.id === "t-notif") sys.notif = e.target.checked;
+    render();
+  });
+  renderSide();
+}
+
+/* ---------- Fit phone to viewport ---------- */
+function fit() {
+  const st = document.getElementById("stage"), wrap = document.getElementById("wrap"), ph = document.getElementById("phone");
+  const s = Math.min(1, (st.clientHeight - 120) / 937, (st.clientWidth - 36) / 434);
+  uiScale = s;
+  ph.style.transform = `scale(${s})`;
+  wrap.style.width = 412 * s + "px"; wrap.style.height = 915 * s + "px";
+}
+window.addEventListener("resize", fit);
+const [h0, h1] = location.hash.slice(1).split(",");
+if (h1 === "dark") sysTheme = "dark";
+applyScene(SCENES.some(x => x.id === h0) ? h0 : "act-main"); fit();
+</script>
+</body>
+</html>
