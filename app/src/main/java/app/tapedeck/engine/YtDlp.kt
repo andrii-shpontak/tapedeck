@@ -4,10 +4,12 @@ import android.content.Context
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -26,6 +28,7 @@ sealed interface UpdateResult {
 class YtDlp(
     private val context: Context,
     private val engineReady: Deferred<Unit>,
+    private val appScope: CoroutineScope,
     private val hasRunningDownloads: suspend () -> Boolean,
 ) {
     suspend fun probe(url: String, processId: String): ProbeResult = withContext(Dispatchers.IO) {
@@ -63,7 +66,9 @@ class YtDlp(
         YoutubeDL.destroyProcessById(processId(downloadId))
     }
 
-    fun cancelProcess(processId: String): Boolean = YoutubeDL.destroyProcessById(processId)
+    fun cancelProcess(processId: String) {
+        appScope.launch(Dispatchers.IO) { YoutubeDL.destroyProcessById(processId) }
+    }
 
     suspend fun version(): String? = withContext(Dispatchers.IO) {
         listOf(YoutubeDL.versionName(context), YoutubeDL.version(context))

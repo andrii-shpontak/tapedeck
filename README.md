@@ -16,7 +16,7 @@ It is a personal, non-commercial project. You install it from an APK file; it is
 - Create a book with a title and an optional author, then add its parts one link at a time.
 - Paste a playlist link to add a whole book at once. Tapedeck shows every entry first, so you can untick the ones you
   don't want and reorder the rest before adding them.
-- Each part becomes `NN - Title.mp3` in `Audiobooks/<Book>/`. The ID3 tags carry the album, track number and
+- Each part becomes `NN - Title.mp3` in `audiobooks/<Book>/`. The ID3 tags carry the album, track number and
   title.
 - Parts download one after another, and each part shows its own status. If one fails, retry that part only.
 - When you reorder, insert or delete parts, Tapedeck renames the files already downloaded so the numbering on disk
@@ -24,11 +24,11 @@ It is a personal, non-commercial project. You install it from an APK file; it is
 
 **Music**
 - Paste a track or playlist link. Before downloading you can rename every track and set the artist.
-- Playlists can go into their own subfolder under `Music/`.
+- Playlists can go into their own subfolder under `music/`.
 
 **Video**
 - Paste a link and choose a quality: best, 1080p, 720p, 480p, 360p (only the ones available), or audio only (MP3).
-- Videos are saved as MP4 in `Video/`.
+- Videos are saved as MP4 in `video/`.
 
 **Everywhere**
 - Links work from any site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), not just
@@ -36,6 +36,7 @@ It is a personal, non-commercial project. You install it from an APK file; it is
 - Share a link from another app to Tapedeck, then choose whether it goes to a book, music or video.
 - You pick the storage folder once with the system folder picker. Tapedeck needs no "all files" permission.
 - Downloads keep running in the background with a progress notification.
+- Warns before downloading over mobile data, with a "don't show again" option you can undo in Settings.
 - One tap updates the bundled yt-dlp when a site changes and downloads start failing.
 
 ## How it works

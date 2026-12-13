@@ -113,11 +113,11 @@ class Storage(private val context: Context) {
         for ((rename, temp) in staged) {
             val moved = renameDocument(temp, rename.to)
             results[rename.id] = if (moved != null) {
-                StoredFile(moved.toString(), rename.to)
+                StoredFile(moved.toString(), displayName(moved) ?: rename.to)
             } else {
                 val restored = renameDocument(temp, rename.from)
                 if (restored != null) {
-                    StoredFile(restored.toString(), rename.from)
+                    StoredFile(restored.toString(), displayName(restored) ?: rename.from)
                 } else {
                     StoredFile(temp.toString(), rename.temp)
                 }
@@ -125,6 +125,8 @@ class Storage(private val context: Context) {
         }
         return results
     }
+
+    private fun displayName(uri: Uri): String? = DocumentFile.fromSingleUri(context, uri)?.name
 
     private fun renameDocument(uri: Uri, newName: String): Uri? = try {
         DocumentsContract.renameDocument(context.contentResolver, uri, newName)

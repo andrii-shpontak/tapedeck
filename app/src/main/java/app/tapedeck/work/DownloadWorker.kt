@@ -158,24 +158,32 @@ class DownloadWorker(
         item: DownloadEntity,
         file: File,
     ) {
-        // The row may have been cancelled, deleted, moved or renamed while yt-dlp was running.
-        val fresh = downloads.get(item.id)
-        if (fresh == null || fresh.status != DownloadStatus.RUNNING) return
-        val target = targetFor(downloads, books, fresh, file)
-        if (target == null) {
-            downloads.markFailed(item.id, "Книгу не знайдено")
-            return
-        }
         // A cancellation between the copy and the DB update would leave an orphan file or a stuck row.
         withContext(NonCancellable) {
-            val bookId = fresh.bookId
-            if (fresh.kind == DownloadKind.BOOK_PART && bookId != null) {
+            if (item.kind == DownloadKind.BOOK_PART && item.bookId != null) {
                 app.repository.renumberMutex.withLock {
+                    // Re-read under the lock: a renumber or delete may have changed the row while we waited.
+                    val fresh = downloads.get(item.id)
+                    if (fresh == null || fresh.status != DownloadStatus.RUNNING) return@withLock
+                    val bookId = fresh.bookId ?: return@withLock
+                    val target = targetFor(downloads, books, fresh, file)
+                    if (target == null) {
+                        downloads.markFailed(item.id, "Книгу не знайдено")
+                        return@withLock
+                    }
                     if (storeAndMarkDone(app, downloads, fresh, target, file)) {
                         app.repository.renumberBookLocked(bookId)
                     }
                 }
             } else {
+                // The row may have been cancelled or deleted while yt-dlp was running.
+                val fresh = downloads.get(item.id)
+                if (fresh == null || fresh.status != DownloadStatus.RUNNING) return@withContext
+                val target = targetFor(downloads, books, fresh, file)
+                if (target == null) {
+                    downloads.markFailed(item.id, "Теку для завантажень не знайдено")
+                    return@withContext
+                }
                 storeAndMarkDone(app, downloads, fresh, target, file)
             }
         }

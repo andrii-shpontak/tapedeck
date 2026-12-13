@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,6 +66,7 @@ data class SettingsUi(
 
 class SettingsViewModel(private val app: TapedeckApp) : ViewModel() {
     val root: StateFlow<StorageRoot?> = app.storage.root
+    val warnMobileData: StateFlow<Boolean> = app.warnMobileData
 
     private val uiState = MutableStateFlow(SettingsUi())
     val ui: StateFlow<SettingsUi> = uiState.asStateFlow()
@@ -103,6 +105,8 @@ class SettingsViewModel(private val app: TapedeckApp) : ViewModel() {
         }
     }
 
+    fun setWarnMobileData(enabled: Boolean) = app.setWarnMobileData(enabled)
+
     fun update() {
         if (uiState.value.updating) return
         uiState.value = uiState.value.copy(updating = true, updateResult = null)
@@ -126,6 +130,7 @@ fun SettingsRoute(onBack: () -> Unit) {
     val root by vm.root.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val downloading by vm.downloading.collectAsStateWithLifecycle()
+    val warnMobileData by vm.warnMobileData.collectAsStateWithLifecycle()
     val engineError = engineFailure()
     val snackbar = remember { SnackbarHostState() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -180,6 +185,25 @@ fun SettingsRoute(onBack: () -> Unit) {
                             ),
                         )
                     }
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_mobile_warning),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            stringResource(R.string.settings_mobile_warning_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Switch(checked = warnMobileData, onCheckedChange = vm::setWarnMobileData)
                 }
             }
             Card(modifier = Modifier.fillMaxWidth()) {

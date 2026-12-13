@@ -139,9 +139,14 @@ class Repository(
     suspend fun deletePart(partId: Long, deleteFile: Boolean = true) {
         val part = downloads.get(partId) ?: return
         if (part.status == DownloadStatus.QUEUED || part.status == DownloadStatus.RUNNING) cancel(partId)
-        val outputUri = part.outputUri
-        if (deleteFile && part.status == DownloadStatus.DONE && outputUri != null) {
-            withContext(Dispatchers.IO) { storage.deleteFile(outputUri) }
+        if (deleteFile) {
+            renumberMutex.withLock {
+                val fresh = downloads.get(partId)
+                val outputUri = fresh?.outputUri
+                if (fresh != null && fresh.status == DownloadStatus.DONE && outputUri != null) {
+                    withContext(Dispatchers.IO) { storage.deleteFile(outputUri) }
+                }
+            }
         }
         val bookId = part.bookId
         db.withTransaction<Unit> {

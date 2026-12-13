@@ -20,8 +20,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class TapedeckApp : Application() {
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val engineFailureState = MutableStateFlow<String?>(null)
+    private val warnMobileDataState = MutableStateFlow(true)
+
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     lateinit var database: AppDatabase
         private set
@@ -37,14 +39,22 @@ class TapedeckApp : Application() {
         private set
 
     val engineFailure: StateFlow<String?> = engineFailureState.asStateFlow()
+    val warnMobileData: StateFlow<Boolean> = warnMobileDataState.asStateFlow()
+
+    fun setWarnMobileData(enabled: Boolean) {
+        getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_WARN_MOBILE_DATA, enabled).apply()
+        warnMobileDataState.value = enabled
+    }
 
     override fun onCreate() {
         super.onCreate()
+        warnMobileDataState.value =
+            getSharedPreferences(UI_PREFS, MODE_PRIVATE).getBoolean(KEY_WARN_MOBILE_DATA, true)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "tapedeck.db").build()
         storage = Storage(this)
         scheduler = Scheduler(this)
         engineReady = appScope.async(Dispatchers.IO) { initEngine() }
-        ytDlp = YtDlp(this, engineReady) { database.downloadDao().countRunning() > 0 }
+        ytDlp = YtDlp(this, engineReady, appScope) { database.downloadDao().countRunning() > 0 }
         repository = Repository(database, storage, scheduler, ytDlp)
         appScope.launch(Dispatchers.IO) {
             storage.refresh()
@@ -61,5 +71,10 @@ class TapedeckApp : Application() {
             engineFailureState.value = message
             throw IllegalStateException(message, e)
         }
+    }
+
+    companion object {
+        const val UI_PREFS = "tapedeck_ui"
+        private const val KEY_WARN_MOBILE_DATA = "warn_mobile_data"
     }
 }
