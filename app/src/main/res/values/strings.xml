@@ -35,8 +35,14 @@
     <string name="status_done">Готово</string>
     <string name="status_failed">Помилка</string>
     <string name="status_cancelled">Скасовано</string>
-    <string name="progress_percent">%1$d%%</string>
-    <string name="progress_percent_eta">%1$d%% · ще %2$s</string>
+    <string name="stage_downloading">Скачування · %1$d%%</string>
+    <string name="stage_downloading_eta">Скачування · %1$d%% · ще %2$s</string>
+    <string name="stage_transcoding">Перекодування в MP3 · %1$d%%</string>
+    <string name="stage_transcoding_eta">Перекодування в MP3 · %1$d%% · ще ~%2$d хв</string>
+    <string name="stage_transcoding_eta_under_minute">Перекодування в MP3 · %1$d%% · ще &lt; 1 хв</string>
+    <string name="stage_transcoding_unknown">Перекодування в MP3…</string>
+    <string name="stage_processing">Обробка…</string>
+    <string name="stage_saving">Збереження · %1$d%%</string>
 
     <string name="size_mb">%1$s МБ</string>
     <string name="size_gb">%1$s ГБ</string>
@@ -134,6 +140,11 @@
     <string name="probe_failed_detail">%1$s: %2$s</string>
     <string name="invalid_url">Це не схоже на посилання</string>
 
+    <string name="audio_format_label">Формат</string>
+    <string name="audio_format_hint">M4A зберігається одразу, без перекодування. Якщо ваш плеєр не відтворює M4A — оберіть MP3.</string>
+    <string name="audio_format_m4a">M4A</string>
+    <string name="audio_format_mp3">MP3</string>
+    <string name="audio_format_mp3_warning">MP3 перекодовується на телефоні після скачування — це може зайняти кілька хвилин, для довгих записів довше.</string>
     <string name="video_format_label">Формат</string>
     <string name="video_format_mp4">MP4</string>
     <string name="video_format_webm">WebM</string>

@@ -135,6 +135,19 @@ button.card:hover{background:color-mix(in srgb,var(--on-surface) 0%,var(--sc-hig
 .lp.ind{background:var(--secondary-container);border-radius:2px;overflow:hidden}
 .lp.ind i{position:absolute;top:0;bottom:0;width:40%;background:var(--primary);border-radius:2px;animation:slide 1.6s ease-in-out infinite}
 @keyframes slide{0%{left:-40%}100%{left:100%}}
+@keyframes reel{to{transform:rotate(360deg)}}
+.reel{transform-box:fill-box;transform-origin:center;animation:reel 1.4s linear infinite}
+@media (prefers-reduced-motion:reduce){.reel{animation:none}.lp.ind i,.seg3 i{animation:none;left:30%}}
+
+/* Processing stages: 3-segment progress bar */
+.seg3{display:flex;gap:4px;height:4px;width:100%}
+.seg3>span{flex:1;position:relative;overflow:hidden;border-radius:2px;background:var(--secondary-container)}
+.seg3 b{position:absolute;left:0;top:0;bottom:0;background:var(--primary);border-radius:2px}
+.seg3 i{position:absolute;top:0;bottom:0;width:40%;background:var(--primary);border-radius:2px;animation:slide 1.6s ease-in-out infinite}
+.ticon.cas{background:#1E2A38;border-radius:12px}
+.ticon.cas svg{display:block}
+.fwarn{display:flex;gap:8px;align-items:flex-start;color:var(--on-surface-variant)}
+.fwarn .ic{margin-top:0}
 
 /* OutlinedTextField */
 .tf{position:relative;height:56px;--tfbg:var(--surface);width:100%;min-width:0}
@@ -334,6 +347,7 @@ const ICONS = {
   link:"M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z",
   bell:"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
   share:"M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
+  schedule:"M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
   open:"M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
 };
 const I = (n, s = 24) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -401,6 +415,9 @@ const N = {
   s_open:"Відкриється у програвачі", s_share:"Відкриється меню «Поділитися»", s_removed:"Прибрано з історії", s_deleted:"Файл видалено",
   del_file_title:"Видалити файл?", del_file_msg:n => `Файл «${n}» буде видалено з пристрою.`,
   add_parts:"Додати частини",
+  fmt_audio:"Формат", fmt_hint:"M4A зберігається одразу, без перекодування. Якщо ваш плеєр не відтворює M4A — оберіть MP3.",
+  fmt_mp3_warn:"MP3 перекодовується на телефоні після скачування — це може зайняти кілька хвилин, для довгих записів довше.",
+  st_download:"Скачування", st_mp3:"Перекодування в MP3", st_proc:"Обробка", st_save:"Збереження", st_proc_dots:"Обробка…",
   theme:"Тема", th_system:"Як у системі", th_light:"Світла", th_dark:"Темна",
   notif_title:"Дозволити Tapedeck надсилати вам сповіщення?", notif_allow:"Дозволити", notif_deny:"Не дозволяти"
 };
@@ -438,7 +455,7 @@ const DEMO_URL = CLIP[0];
 function mkParts(bookId, specs, size, ago, sizes) {
   return specs.map((sp, i) => {
     const [st, x] = sp.split(":");
-    const d = {id: ++uid, kind:"book", bookId, name:`Частина ${i + 1}`, status:{D:"DONE",R:"RUNNING",Q:"QUEUED",F:"FAILED",C:"CANCELLED"}[st[0]], progress:0, eta:null, error:null, size:null, ago:0};
+    const d = {id: ++uid, kind:"book", bookId, fmt:"m4a", stage:"download", name:`Частина ${i + 1}`, status:{D:"DONE",R:"RUNNING",Q:"QUEUED",F:"FAILED",C:"CANCELLED"}[st[0]], progress:0, eta:null, error:null, size:null, ago:0};
     if (st[0] === "D") { d.size = sizes ? sizes[i] : size; d.ago = ago + (specs.length - i) * 3; }
     if (st[0] === "R") { d.progress = +st.slice(1) || 40; d.eta = +x || 120; }
     if (st[0] === "F") d.error = x === "403" ? ERR_403 : ERR_LONG;
@@ -446,7 +463,7 @@ function mkParts(bookId, specs, size, ago, sizes) {
   });
 }
 function L(kind, name, status, o = {}) {
-  return {id: ++uid, kind, bookId:null, name, status, progress:o.p || 0, eta:o.eta ?? null, error:o.err || null, size:o.size ?? null, ago:o.ago ?? 0};
+  return {id: ++uid, kind, bookId:null, fmt:o.fmt || (kind === "music" ? "mp3" : "mp4"), stage:"download", name, status, progress:o.p || 0, eta:o.eta ?? null, error:o.err || null, size:o.size ?? null, ago:o.ago ?? 0};
 }
 function fresh() {
   uid = 100;
@@ -456,7 +473,8 @@ function fresh() {
     ...mkParts(3, ["D","D","D","D","D","D","D","D"], null, 4400, [52,51,52,51,52,51,52,51]),
     ...mkParts(4, ["D","D","D","D"], 38, 8800),
     ...mkParts(5, ["D","D","D","D","D"], 29, 17000),
-    L("music", "Вона", "RUNNING", {p:63, eta:41}),
+    L("music", "Вона", "RUNNING", {p:80, eta:null}),
+    L("music", "Мандрівка", "RUNNING", {fmt:"m4a"}),
     L("music", "Обійми", "QUEUED"),
     L("music", "Я так хочу", "FAILED", {err:ERR_403}),
     L("music", "Стіна", "DONE", {size:7.4, ago:90}),
@@ -470,6 +488,10 @@ function fresh() {
     L("video", "Лекція 2. Алгоритми", "DONE", {size:96, ago:3000}),
     L("video", "Концерт просто неба, Львів", "CANCELLED", {ago:600})
   ];
+  const part = dl.find(d => d.bookId === 1 && d.status === "RUNNING");
+  Object.assign(part, {fmt:"mp3", stage:"process", progress:37, eta:240});
+  Object.assign(dl.find(d => d.name === "Вона"), {stage:"save"});
+  Object.assign(dl.find(d => d.name === "Мандрівка"), {stage:"process"});
   return {
     stack:[{r:"activity"}],
     books:[
@@ -495,7 +517,7 @@ function newFlow(o = {}) {
     bs:{url:"", probing:false, title:null},
     bm:[{url:"", probing:false, title:null}],
     bp:{url:"", probing:false, title:"", items:null},
-    musicMode:"single",
+    musicMode:"single", bookFmt:"m4a", musicFmt:"mp3",
     ms:{url:"", probing:false, found:null},
     mp:{url:"", probing:false, folder:"", items:null},
     v:{url:"", probing:false, format:"mp4", quality:"best", single:null, playlist:null}
@@ -536,10 +558,35 @@ const badge = (t, kind = "") => `<span class="badge ${kind}">${esc(t)}</span>`;
 function statusChip(st) { return badge(R.status[st], st === "FAILED" ? "error" : (st === "RUNNING" || st === "QUEUED") ? "active" : ""); }
 const lp = pct => pct == null ? `<div class="lp ind"><i></i></div>`
   : `<div class="lp" role="progressbar" aria-valuenow="${pct}"><b style="width:${pct}%"></b><span class="trk"></span><em></em></div>`;
+const etaApprox = sec => sec < 60 ? "< 1 хв" : `~${Math.round(sec / 60)} хв`;
+function stageInfo(d) {
+  const p = Math.max(0, Math.min(100, Math.round(d.progress))), st = d.stage || "download";
+  if (st === "process" && d.fmt !== "mp3") return {st, pct:null, text:N.st_proc_dots};
+  if (st === "process" && d.progress < 0) return {st, pct:null, text:`${N.st_mp3}…`};
+  if (st === "process") return {st, pct:p, text:[`${N.st_mp3} · ${p}%`, d.eta > 0 && p < 100 ? `ще ${etaApprox(d.eta)}` : null].filter(Boolean).join(" · ")};
+  if (st === "save") return {st, pct:p, text:`${N.st_save} · ${p}%`};
+  return {st, pct:p, text:[`${N.st_download} · ${p}%`, d.eta > 0 && p < 100 ? `ще ${eta(d.eta)}` : null].filter(Boolean).join(" · ")};
+}
+function segBar(d, x) {
+  const cur = ["download", "process", "save"].indexOf(d.stage || "download");
+  return `<div class="seg3" role="progressbar" aria-label="${esc(x.text)}"${x.pct != null ? ` aria-valuenow="${x.pct}"` : ""}>${[0, 1, 2].map(i =>
+    `<span>${i < cur ? `<b style="width:100%"></b>` : i === cur ? (x.pct == null ? `<i></i>` : `<b style="width:${x.pct}%"></b>`) : ""}</span>`).join("")}</div>`;
+}
 function dlProgress(d) {
   if (d.status !== "RUNNING") return "";
-  const p = Math.max(0, Math.min(100, Math.round(d.progress)));
-  return `<div class="col g4 full">${lp(p)}<div class="bs sub">${esc(d.eta != null ? F.pct_eta(p, eta(d.eta)) : F.pct(p))}</div></div>`;
+  const x = stageInfo(d);
+  return `<div class="col g4 full">${segBar(d, x)}<div class="bs sub">${esc(x.text)}</div></div>`;
+}
+const CAS = `<svg width="36" height="25" viewBox="24 33 60 42" aria-hidden="true"><path fill="#F2E6D0" d="M29,34 h50 a4,4 0 0 1 4,4 v32 a4,4 0 0 1 -4,4 h-50 a4,4 0 0 1 -4,-4 v-32 a4,4 0 0 1 4,-4 z"/>
+<path fill="#E8743B" d="M32,38 h44 a2,2 0 0 1 2,2 v18 a2,2 0 0 1 -2,2 h-44 a2,2 0 0 1 -2,-2 v-18 a2,2 0 0 1 2,-2 z"/><path fill="#F2E6D0" d="M32,41 h44 v1.6 h-44 z"/>
+<path fill="#1E2A38" d="M42,44 h24 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-24 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 z"/>
+${[44.5, 63.5].map(cx => `<g class="reel"><circle cx="${cx}" cy="50" r="4.8" fill="#F2E6D0"/><circle cx="${cx}" cy="50" r="1.6" fill="#1E2A38"/><path stroke="#1E2A38" stroke-width="1.1" stroke-linecap="round" d="M${cx} 47.4v-1.6M${cx + 2.25} 51.3l1.4.8M${cx - 2.25} 51.3l-1.4.8"/></g>`).join("")}
+<path fill="#D6C6A8" d="M36,74 L40,65 H68 L72,74 Z"/></svg>`;
+const casIcon = () => `<span class="ticon cas" aria-label="${R.status.RUNNING}">${CAS}</span>`;
+const fmtWarn = () => `<div class="fwarn">${I("schedule", 18)}<div class="bs">${N.fmt_mp3_warn}</div></div>`;
+function fmtControl(sel, act) {
+  return `<div class="card"><div class="col g8" style="padding:12px"><div class="ll">${N.fmt_audio}</div>
+    <div class="bs sub">${N.fmt_hint}</div>${segm([["m4a", "M4A"], ["mp3", "MP3"]], sel, act)}${sel === "mp3" ? fmtWarn() : ""}</div></div>`;
 }
 const errText = d => d.status === "FAILED" && d.error ? `<div class="bs err clip4">${esc(d.error)}</div>` : "";
 function tf(o) {
@@ -579,7 +626,7 @@ const fab = () => `<button class="fab" data-act="openFlow">${I("download")}<span
 /* ---------- Activity ---------- */
 function actItem(d, inGroup) {
   const failed = d.status === "FAILED", run = d.status === "RUNNING";
-  const lead = inGroup ? "" : `<span class="ticon${failed ? " err" : ""}">${I(typeIcon(d.kind), 22)}</span>`;
+  const lead = inGroup ? "" : run ? casIcon() : `<span class="ticon${failed ? " err" : ""}">${I(typeIcon(d.kind), 22)}</span>`;
   let mid = `<div class="ts clip2">${esc(d.name)}</div>`;
   if (run) mid += dlProgress(d);
   else if (failed) mid += errText(d);
@@ -591,7 +638,7 @@ function bookGroup(b, items, sec) {
   const all = partsOf(b.id), done = all.filter(p => p.status === "DONE").length;
   const key = sec + ":" + b.id, open = !S.collapsed[key];
   return `<div class="card" style="overflow:hidden"><button class="ghead" aria-expanded="${open}" data-act="toggleGrp" data-a="${key}">
-    <span class="ticon">${I("book", 22)}</span><span class="ts w1 clip2">${esc(`${b.name} · ${done} з ${all.length}`)}</span>${I(open ? "expand_less" : "expand_more")}</button>
+    ${sec === "RUNNING" ? casIcon() : `<span class="ticon">${I("book", 22)}</span>`}<span class="ts w1 clip2">${esc(`${b.name} · ${done} з ${all.length}`)}</span>${I(open ? "expand_less" : "expand_more")}</button>
     ${open ? items.map(d => actItem(d, true)).join("") : ""}</div>`;
 }
 function screenActivity() {
@@ -752,6 +799,7 @@ function formBook(f) {
         ${ib("up", R.action_move_up, "moveItem", `bp.items:${i}:u`, {s40:1, disabled:i === 0})}${ib("down", R.action_move_down, "moveItem", `bp.items:${i}:d`, {s40:1, disabled:i === o.items.length - 1})}</div>`).join("");
     }
   }
+  h += fmtControl(f.bookFmt, "setBookFmt");
   return {h, label:N.dl_parts(n), disabled:n === 0 || (isNew && !f.newName.trim())};
 }
 function formMusic(f) {
@@ -773,12 +821,13 @@ function formMusic(f) {
       h += o.items.map((it, i) => `<div class="row">${cb(it.checked, "togItem", `mp.items.${i}`)}<div class="w1">${tf({bind:`flow.mp.items.${i}.name`, value:it.name, label:R.field_name})}</div></div>`).join("");
     }
   }
+  h += fmtControl(f.musicFmt, "setMusicFmt");
   return {h, label, disabled};
 }
 function formVideo(f) {
   const v = f.v;
   let h = urlRow("flow.v.url", v.url, R.action_find, v.probing, "fProbe", "v") + probing(v.probing) + probeErr(v.err), label = R.action_download, disabled = true;
-  const audio = isAudioFmt(v.format), fmt = `<div class="col g4"><div class="ll">${N.fmt}</div>${chipRow(FORMATS, v.format, "setFmt", true)}</div>`;
+  const audio = isAudioFmt(v.format), fmt = `<div class="col g4"><div class="ll">${N.fmt}</div>${chipRow(FORMATS, v.format, "setFmt", true)}${v.format === "mp3" ? fmtWarn() : ""}</div>`;
   if (v.single) {
     const keys = v.single.qualities, est = estSize(v);
     disabled = !v.single.name.trim();
@@ -904,7 +953,7 @@ function shadeHtml() {
   const item = (txt, pct) => `<div class="notif"><div class="napp"><span class="si"><svg viewBox="0 0 24 24"><path d="${ICONS.stat}"/></svg></span><span>Tapedeck</span><span>· зараз</span></div>
     <div class="tt">${R.app_name}</div><div class="tx">${esc(txt)}</div><div style="margin-top:6px">${lp(pct)}</div></div>`;
   return `<div class="shade" data-act="openApp" data-self><div class="head"><b>9:41</b><span>нд, 13 груд.</span></div>
-    ${item(R.notification_waiting, null)}${item("Частина 3", 42)}${item("Як працює інтернет — пояснення за 10 хвилин", 18)}</div>`;
+    ${item(R.notification_waiting, null)}${item(`${N.st_mp3} · 37%`, 37)}${item(`${N.st_save} · 80%`, 80)}${item(`${N.st_download} · 18%`, 18)}${item(N.st_proc_dots, null)}</div>`;
 }
 function labHtml() {
   return `<div class="lab"><div class="tm">Іконка застосунку</div>
@@ -1015,26 +1064,26 @@ function finishProbe(key, url) {
 }
 
 /* ---------- Submit ---------- */
-const push = (d) => S.dl.push(Object.assign({id:++uid, bookId:null, status:"QUEUED", progress:0, eta:null, error:null, size:null, ago:0}, d));
+const push = (d) => S.dl.push(Object.assign({id:++uid, bookId:null, stage:"download", status:"QUEUED", progress:0, eta:null, error:null, size:null, ago:0}, d));
 function doSubmit() {
   const f = S.flow;
   if (f.type === "book") {
     let id = f.bookSel;
     if (id === "new") { id = Math.max(0, ...S.books.map(b => b.id)) + 1; S.books.unshift({id, name:f.newName.trim(), author:f.newAuthor.trim() || null}); }
     const titles = f.bookMode === "single" ? [f.bs.title] : f.bookMode === "multi" ? f.bm.filter(r => r.title != null).map(r => r.title) : f.bp.items.filter(i => i.checked).map(i => i.title);
-    titles.forEach(t => push({kind:"book", bookId:id, name:t.trim() || "без назви"}));
+    titles.forEach(t => push({kind:"book", bookId:id, fmt:f.bookFmt, name:t.trim() || "без назви"}));
   } else if (f.type === "music") {
-    if (f.musicMode === "single") push({kind:"music", name:f.ms.found.name.trim() || "без назви"});
-    else f.mp.items.filter(i => i.checked).forEach(i => push({kind:"music", name:i.name.trim() || "без назви"}));
+    if (f.musicMode === "single") push({kind:"music", fmt:f.musicFmt, name:f.ms.found.name.trim() || "без назви"});
+    else f.mp.items.filter(i => i.checked).forEach(i => push({kind:"music", fmt:f.musicFmt, name:i.name.trim() || "без назви"}));
   } else {
-    if (f.v.single) push({kind:"video", name:f.v.single.name.trim() || "без назви"});
-    else for (let i = 1; i <= f.v.playlist.count; i++) push({kind:"video", name:`Відео ${i} з плейлиста`});
+    if (f.v.single) push({kind:"video", fmt:f.v.format, name:f.v.single.name.trim() || "без назви"});
+    else for (let i = 1; i <= f.v.playlist.count; i++) push({kind:"video", fmt:f.v.format, name:`Відео ${i} з плейлиста`});
   }
   S.flow = null; S.stack = [{r:"activity"}]; snack(N.queued);
 }
 
 /* ---------- Actions ---------- */
-const reQueue = ps => ps.forEach(p => { p.status = "QUEUED"; p.error = null; p.progress = 0; });
+const reQueue = ps => ps.forEach(p => { p.status = "QUEUED"; p.error = null; p.progress = 0; p.stage = "download"; });
 function closeFlowNow() { S.flow = null; if (S.stack.length > 1) S.stack.pop(); else S.stack = [{r:"activity"}]; S.snack = null; }
 function moveIn(spec) {
   const [path, i, dir] = spec.split(":"), l = getPath("flow." + path), a = +i, b = dir === "u" ? a - 1 : a + 1;
@@ -1081,6 +1130,8 @@ const ACT = {
   setAllItems: a => { const [p, v] = a.split(":"); getPath("flow." + p).items.forEach(i => { i.checked = v === "1"; }); },
   moveItem: spec => moveIn(spec),
   setFmt: k => { S.flow.v.format = k; },
+  setBookFmt: k => { S.flow.bookFmt = k; },
+  setMusicFmt: k => { S.flow.musicFmt = k; },
   setQuality: k => { S.flow.v.quality = k; },
   submit: () => gate(doSubmit),
 
@@ -1170,7 +1221,12 @@ const noActive = () => { S.dl = S.dl.filter(d => d.status !== "RUNNING" && d.sta
 const bpItems = (n, off) => Array.from({length:n}, (_, i) => ({title:`Частина ${i + 1}`, checked:!off.includes(i)}));
 const G = {a:"1. Активність", h:"2. Історія", s1:"3. Скачати · крок 1", b:"4. Скачати · Аудіокнига", m:"5. Скачати · Музика", v:"6. Скачати · Відео", bk:"7. Книга (з Історії)", set:"8. Налаштування", sh:"9. Поділитися → Tapedeck", d:"10. Діалоги та система", i:"11. Іконка та сповіщення"};
 const SCENES = [
-  {g:G.a, id:"act-main", t:"Качається, черга, помилки", fn(){ to({r:"activity"}); }, note:"Книжкові частини згруповано під заголовком «Назва · 3 з 8»; групу можна згорнути. Угорі — «Повторити всі невдалі», бо є помилки."},
+  {g:G.a, id:"act-main", t:"Качається, черга, помилки (різні етапи)", fn(){ to({r:"activity"}); }, note:"Качаються одразу кілька етапів: частина книги перекодовується в MP3, пісня зберігається, M4A обробляється, відео скачується. Кожен елемент у роботі має трисегментну смугу прогресу і касету з обертовими котушками. Книжкові частини згруповано під заголовком «Назва · 3 з 8»; групу можна згорнути. Угорі — «Повторити всі невдалі», бо є помилки."},
+  {g:G.a, id:"act-stage-download", t:"Етап: скачування", fn(){ to({r:"activity"}); S.dl.filter(d => d.status === "RUNNING").forEach(d => { d.stage = "download"; d.eta = d.eta || 80; }); S.dl.find(d => d.bookId === 1 && d.status === "RUNNING").progress = 42; S.dl.find(d => d.bookId === 1 && d.status === "RUNNING").eta = 80; }, note:"Смуга з трьох сегментів (скачування, обробка, збереження): заповнюється перший. Рядок: «Скачування · 42% · ще 1:20», смуга визначена."},
+  {g:G.a, id:"act-stage-mp3", t:"Етап: перекодування в MP3 (частина книги, 37%)", fn(){ to({r:"activity"}); }, note:"Перший сегмент повний, другий заповнюється за реальним прогресом FFmpeg: «Перекодування в MP3 · 37% · ще ~4 хв»."},
+  {g:G.a, id:"act-stage-mp3-nodur", t:"Етап: перекодування в MP3, тривалість невідома", fn(){ to({r:"activity"}); S.dl.find(d => d.bookId === 1 && d.status === "RUNNING").progress = -1; }, note:"Якщо FFmpeg не повідомив тривалість, відсотків немає: «Перекодування в MP3…», другий сегмент невизначений. Коли з’являється відсоток — звичайний рядок. Оцінка менше хвилини — «ще < 1 хв»."},
+  {g:G.a, id:"act-stage-m4a", t:"Етап: «Обробка…» (M4A / відео, без відсотків)", fn(){ to({r:"activity"}); S.dl.filter(d => d.status === "RUNNING").forEach(d => { d.stage = "process"; d.fmt = d.kind === "music" ? "m4a" : d.kind === "video" ? "mp4" : "m4a"; }); }, note:"Для M4A і відео другий сегмент невизначений (ремукс займає секунди), без відсотків; перший повний."},
+  {g:G.a, id:"act-stage-save", t:"Етап: збереження (80%)", fn(){ to({r:"activity"}); S.dl.filter(d => d.status === "RUNNING").forEach(d => { d.stage = "save"; d.progress = 80; d.eta = null; }); }, note:"Копіювання файлу в обрану теку: «Збереження · 80%», смуга визначена (за байтами). Два перші сегменти повні, третій заповнюється."},
   {g:G.a, id:"act-collapsed", t:"Групи книг згорнуті", fn(){ to({r:"activity"}); S.collapsed = {"RUNNING:1":true, "QUEUED:1":true, "FAILED:1":true, "FAILED:2":true}; }},
   {g:G.a, id:"act-failed", t:"Лише помилки", fn(){ S.dl = S.dl.filter(d => d.status !== "RUNNING" && d.status !== "QUEUED"); to({r:"activity"}); }},
   {g:G.a, id:"act-running", t:"Лише поточні (без помилок)", fn(){ S.dl = S.dl.filter(d => d.status !== "FAILED"); to({r:"activity"}); }},
@@ -1199,11 +1255,15 @@ const SCENES = [
   {g:G.b, id:"bk-multi-empty", t:"Кілька частин: порожньо", fn(){ flow({type:"book"}, f => { f.bookMode = "multi"; }); }},
   {g:G.b, id:"bk-playlist", t:"Плейлист: порожньо", fn(){ flow({type:"book"}, f => { f.bookMode = "playlist"; f.newName = "Камінний хрест"; }); }},
   {g:G.b, id:"bk-playlist-review", t:"Плейлист: список, «Вибрано K із N»", fn(){ flow({type:"book"}, f => { f.bookMode = "playlist"; f.newName = "Камінний хрест"; f.bp.url = CLIP[1]; f.bp.title = "Тіні забутих предків — аудіокнига"; f.bp.items = bpItems(8, [3, 6]); }); }, note:"Усі позначені за замовчуванням; назви редагуються, порядок змінюється ↑ ↓."},
+  {g:G.b, id:"bk-format-m4a", t:"Формат: M4A (за замовчуванням)", fn(){ flow({type:"book"}, f => { f.newName = "Камінний хрест"; f.bs.url = DEMO_URL; f.bs.title = "Частина 1"; }); }, note:"Формат — вибір на одне завантаження, не глобальне налаштування. M4A за замовчуванням: зберігається одразу, без перекодування."},
+  {g:G.b, id:"bk-format-mp3", t:"Формат: MP3 (попередження про перекодування)", fn(){ flow({type:"book"}, f => { f.newName = "Камінний хрест"; f.bs.url = DEMO_URL; f.bs.title = "Частина 1"; f.bookFmt = "mp3"; }); }, note:"Той самий вибір діє в режимах «Одна частина», «Кілька частин» і «Плейлист»."},
   {g:G.b, id:"bk-existing", t:"Додати до наявної книги (з екрана книги)", fn(){ to({r:"history"}, {r:"book", id:3}); ACT.addParts(); }, note:"Відкривається з «Додати частини» на екрані книги: вибрана книга, нові частини додадуться в кінець."},
   {g:G.b, id:"bk-existing-multi", t:"Наявна книга: кілька частин", fn(){ to({r:"history"}, {r:"book", id:3}); ACT.addParts(); S.flow.bookMode = "multi"; S.flow.bm = [{url:DEMO_URL, probing:false, title:"Частина 9"}, {url:"", probing:false, title:null}]; }},
   {g:G.b, id:"bk-picker", t:"Вибір книги (bottom sheet)", fn(){ flow({type:"book"}, f => { f.pickBook = true; }); }},
 
   {g:G.m, id:"mu-single", t:"Одна пісня: порожньо", fn(){ flow({type:"music"}); }},
+  {g:G.m, id:"mu-format-mp3", t:"Формат: MP3 (за замовчуванням, з попередженням)", fn(){ flow({type:"music"}, f => { f.ms.url = DEMO_URL; f.ms.found = {name:"Не питай", artist:""}; }); }, note:"Для музики за замовчуванням MP3, тому попередження видно одразу."},
+  {g:G.m, id:"mu-format-m4a", t:"Формат: M4A", fn(){ flow({type:"music"}, f => { f.musicFmt = "m4a"; f.ms.url = DEMO_URL; f.ms.found = {name:"Не питай", artist:""}; }); }},
   {g:G.m, id:"mu-probing", t:"Одна пісня: перевірка", fn(){ flow({type:"music"}, f => { f.ms.url = DEMO_URL; f.ms.probing = true; }); }},
   {g:G.m, id:"mu-single-found", t:"Одна пісня: назва + виконавець", fn(){ flow({type:"music"}, f => { f.ms.url = DEMO_URL; f.ms.found = {name:"Не питай", artist:""}; }); }},
   {g:G.m, id:"mu-playlist", t:"Плейлист: список і «Тека»", fn(){ flow({type:"music"}, f => { f.musicMode = "playlist"; f.mp.url = CLIP[1]; f.mp.folder = "Кращі пісні 90-х"; f.mp.items = PL_ITEMS.map((n, i) => ({name:n, checked:i !== 4})); }); }},
@@ -1213,6 +1273,7 @@ const SCENES = [
   {g:G.v, id:"vi-single", t:"Один ролик: MP4, усі якості, ≈ розмір", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; f.v.quality = "720"; }); }, note:"Розмір «≈ N МБ» залежить від формату й якості."},
   {g:G.v, id:"vi-webm", t:"Один ролик: WebM", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.format = "webm"; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); }},
   {g:G.v, id:"vi-audio", t:"Лише звук (M4A): якість прихована", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.format = "m4a"; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); }},
+  {g:G.v, id:"vi-audio-mp3", t:"Лише звук (MP3): попередження про перекодування", fn(){ flow({type:"video"}, f => { f.v.url = DEMO_URL; f.v.format = "mp3"; f.v.single = {name:"Як працює інтернет — пояснення за 10 хвилин", qualities:availableKeys(1080), sizeKnown:true}; }); }},
   {g:G.v, id:"vi-partial", t:"Лише ≤480p, розмір невідомий", fn(){ flow({type:"video"}, f => { f.v.url = CLIP[2]; f.v.quality = "480"; f.v.single = {name:"Старий архівний запис", qualities:availableKeys(480), sizeKnown:false}; }); }, note:"Якості 1080p і 720p недоступні й не показуються; рядка з розміром немає, бо він невідомий."},
   {g:G.v, id:"vi-playlist", t:"Плейлист: «Скачати всі (14)»", fn(){ flow({type:"video"}, f => { f.v.url = CLIP[1]; f.v.playlist = {count:14}; }); }},
 
@@ -1247,7 +1308,7 @@ const SCENES = [
 
   {g:G.i, id:"home", t:"Іконка на домашньому екрані", fn(){ S.view = "home"; }, note:"Натисніть іконку, щоб відкрити застосунок."},
   {g:G.i, id:"lab", t:"Іконка: маски, monochrome, logo.svg", fn(){ S.view = "lab"; }},
-  {g:G.i, id:"shade", t:"Сповіщення про завантаження", fn(){ S.view = "shade"; }, note:"NotificationCompat: ic_stat_download, заголовок «Tapedeck», текст = назва файлу (або «Готуюсь до завантаження…»), прогрес 0–100 або невизначений, ongoing, канал «Завантаження» (IMPORTANCE_LOW)."}
+  {g:G.i, id:"shade", t:"Сповіщення про завантаження", fn(){ S.view = "shade"; }, note:"NotificationCompat: ic_stat_download, заголовок «Tapedeck», текст = етап і відсотки («Перекодування в MP3 · 37%», «Скачування · 18%», «Збереження · 80%», «Обробка…»; до старту — «Готуюсь до завантаження…»), прогрес 0–100 або невизначений (для «Обробка…»), ongoing, канал «Завантаження» (IMPORTANCE_LOW)."}
 ];
 function applyScene(id) {
   const sc = SCENES.find(s => s.id === id); if (!sc) return;
@@ -1300,6 +1361,9 @@ function renderSide() {
     <li>Тема: вибір зберігається лише на час перегляду сцени (скидається на «Як у системі» при зміні сцени).</li>
     <li>Запит дозволу на сповіщення — системний діалог Android 13+; тут намальований умовно. Вибір теки (SAF) не малюється: «Обрати/Змінити» ставить назву «Audiobooks», скасований вибір показує snackbar.</li>
     <li>Назви треків/відео, помилки yt-dlp, версії yt-dlp, розміри й дати — приклади, не з коду. Поточна дата в макеті — 13 грудня.</li>
+    <li>Формат аудіо (M4A/MP3) обирається на одне завантаження, а не глобальним налаштуванням; для аудіокниг за замовчуванням M4A, для музики MP3. У відео формат — частина вибору «Тільки звук · MP3/M4A».</li>
+    <li>M4A для книг зберігається без перекодування (ремукс, секунди). MP3 перекодовується на телефоні після скачування з реальним прогресом FFmpeg; оцінка «ще ~N хв» — наближена.</li>
+    <li>Етапи елемента (скачування → обробка/перекодування → збереження) приходять із воркера; «100% · ще 0:00» не показується. Іконка елемента в роботі — касета з обертовими котушками (у групі книги — на заголовку групи); за prefers-reduced-motion анімації вимкнено.</li>
     <li>Системна кнопка «Назад» — смужка внизу телефону; DropdownMenu розташовано під іконкою ⋮.</li>
   </ul></details>`;
   side.innerHTML = h;

@@ -55,6 +55,7 @@ import app.tapedeck.data.DownloadEntity
 import app.tapedeck.data.DownloadKind
 import app.tapedeck.data.DownloadStatus
 import app.tapedeck.data.buildActivity
+import app.tapedeck.ui.common.CassetteIcon
 import app.tapedeck.ui.common.DownloadProgress
 import app.tapedeck.ui.common.EngineFailureBanner
 import app.tapedeck.ui.common.ErrorText
@@ -224,7 +225,7 @@ private fun BookGroup(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            KindIcon(Icons.Filled.Book, error = false)
+            if (group.items.any { it.status == DownloadStatus.RUNNING }) CassetteIcon() else KindIcon(Icons.Filled.Book, error = false)
             Text(
                 text = stringResource(R.string.activity_group_title, group.name, group.done, group.total),
                 style = MaterialTheme.typography.titleSmall,
@@ -270,7 +271,9 @@ private fun ActivityItemRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (!inGroup) KindIcon(kindIcon(item.kind), error = failed)
+        if (!inGroup) {
+            if (item.status == DownloadStatus.RUNNING) CassetteIcon() else KindIcon(kindIcon(item.kind), error = failed)
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = item.displayName,

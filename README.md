@@ -5,7 +5,7 @@
 Tapedeck lets you save audiobooks, music and videos to your Android phone so you can listen offline.
 
 I built it for walks where there is no mobile signal. Many audiobooks are only available as video uploads split into
-parts. Tapedeck downloads each part as MP3, puts the files in order in one folder per book, and leaves them ready for
+parts. Tapedeck downloads each part as audio, puts the files in order in one folder per book, and leaves them ready for
 any audiobook player.
 
 It is a personal, non-commercial project. You install it from an APK file; it is not distributed through Google Play.
@@ -16,8 +16,9 @@ It is a personal, non-commercial project. You install it from an APK file; it is
 - Create a book with a title and an optional author, then add its parts one link at a time.
 - Paste a playlist link to add a whole book at once. Tapedeck shows every entry first, so you can untick the ones you
   don't want and reorder the rest before adding them.
-- Each part becomes `NN - Title.mp3` in `audiobooks/<Book>/`. The ID3 tags carry the album, track number and
-  title.
+- Each part becomes `NN - Title.m4a` in `audiobooks/<Book>/`, saved without re-encoding. Pick MP3 instead if your
+  player does not handle M4A; MP3 is re-encoded on the phone, so it takes longer. The tags carry the album, track
+  number and title.
 - Parts download one after another, and each part shows its own status. If one fails, retry that part only.
 - When you reorder, insert or delete parts, Tapedeck renames the files already downloaded so the numbering on disk
   matches the list.
@@ -25,10 +26,16 @@ It is a personal, non-commercial project. You install it from an APK file; it is
 **Music**
 - Paste a track or playlist link. Before downloading you can rename every track and set the artist.
 - Playlists can go into their own subfolder under `music/`.
+- Songs are saved as MP3 by default, or as M4A without re-encoding.
 
 **Video**
-- Paste a link and choose a quality: best, 1080p, 720p, 480p, 360p (only the ones available), or audio only (MP3).
-- Videos are saved as MP4 in `video/`.
+- Paste a link and choose a format (MP4, WebM, or audio only as MP3 or M4A) and a quality: best, 1080p, 720p, 480p,
+  360p (only the ones available).
+- Videos are saved in `video/`.
+
+**Progress**
+- Each download shows its stage: downloading, then converting or processing, then saving, with real percentages
+  where the stage reports them.
 
 **Everywhere**
 - Links work from any site [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), not just

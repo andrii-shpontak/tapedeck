@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.tapedeck.R
 import app.tapedeck.TapedeckApp
+import app.tapedeck.data.AudioFormat
 import app.tapedeck.data.BookSummary
 import app.tapedeck.data.BookTarget
 import app.tapedeck.data.MusicDraft
@@ -74,6 +75,7 @@ data class BookState(
     val single: UrlSlot = UrlSlot(),
     val rows: List<UrlSlot> = listOf(UrlSlot(id = 1)),
     val playlist: PlaylistState = PlaylistState(),
+    val format: AudioFormat = AudioFormat.M4A,
 ) {
     val partCount: Int
         get() = when (mode) {
@@ -90,6 +92,7 @@ data class MusicState(
     val single: UrlSlot = UrlSlot(),
     val artist: String = "",
     val playlist: PlaylistState = PlaylistState(),
+    val format: AudioFormat = AudioFormat.MP3,
 ) {
     val canSubmit: Boolean
         get() = when (mode) {
@@ -258,6 +261,10 @@ class NewDownloadViewModel(
     fun setBookMode(mode: BookMode) = updateBook { it.copy(mode = mode) }
 
     fun setMusicMode(mode: MusicMode) = updateMusic { it.copy(mode = mode) }
+
+    fun setBookFormat(format: AudioFormat) = updateBook { it.copy(format = format) }
+
+    fun setMusicFormat(format: AudioFormat) = updateMusic { it.copy(format = format) }
 
     fun selectBook(bookId: Long?) = updateBook { it.copy(selectedBookId = bookId) }
 
@@ -438,7 +445,7 @@ class NewDownloadViewModel(
         }
         val target = book.selectedBookId?.let { BookTarget.Existing(it) }
             ?: BookTarget.New(book.newName, book.newAuthor.ifBlank { null })
-        repository.queueBookParts(target, drafts)
+        repository.queueBookParts(target, drafts, book.format)
     }
 
     private fun UrlSlot.toPartDraft(): PartDraft? = resolvedUrl?.let { PartDraft(it, name) }
@@ -451,13 +458,14 @@ class NewDownloadViewModel(
                 repository.queueMusic(
                     listOf(MusicDraft(url, single.sourceTitle, single.name, music.artist.ifBlank { null })),
                     subfolder = null,
+                    format = music.format,
                 )
             }
             MusicMode.PLAYLIST -> {
                 val drafts = music.playlist.items.orEmpty()
                     .filter { it.checked }
                     .map { MusicDraft(it.url, it.sourceTitle, it.name) }
-                repository.queueMusic(drafts, music.playlist.title)
+                repository.queueMusic(drafts, music.playlist.title, music.format)
             }
         }
     }
