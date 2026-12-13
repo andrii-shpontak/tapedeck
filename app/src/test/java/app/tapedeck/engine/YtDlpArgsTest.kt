@@ -1,5 +1,6 @@
 package app.tapedeck.engine
 
+import app.tapedeck.data.VideoFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -79,28 +80,63 @@ class YtDlpArgsTest {
     }
 
     @Test
-    fun videoPresetsUseFormatSelectors() {
-        assertEquals("bv*+ba/b", YtDlpArgs.video(template, "best").value("-f"))
-        assertEquals("bv*[height<=1080]+ba/b[height<=1080]", YtDlpArgs.video(template, "1080").value("-f"))
-        assertEquals("bv*[height<=720]+ba/b[height<=720]", YtDlpArgs.video(template, "720").value("-f"))
-        assertEquals("bv*[height<=480]+ba/b[height<=480]", YtDlpArgs.video(template, "480").value("-f"))
-        assertEquals("bv*[height<=360]+ba/b[height<=360]", YtDlpArgs.video(template, "360").value("-f"))
-        assertEquals("mp4", YtDlpArgs.video(template, "720").value("--merge-output-format"))
+    fun mp4UsesHeightSelectorsAndMergesToMp4() {
+        assertEquals("bv*+ba/b", YtDlpArgs.video(template, VideoFormat.MP4, "best").value("-f"))
+        for (height in listOf(1080, 720, 480, 360)) {
+            val args = YtDlpArgs.video(template, VideoFormat.MP4, height.toString())
+            assertEquals("bv*[height<=$height]+ba/b[height<=$height]", args.value("-f"))
+            assertEquals("mp4", args.value("--merge-output-format"))
+            assertFalse(args.has("-x"))
+        }
     }
 
     @Test
-    fun unknownVideoPresetFallsBackToBest() {
-        assertEquals("bv*+ba/b", YtDlpArgs.video(template, "weird").value("-f"))
+    fun webmPrefersWebmStreamsAndFallsBackToAnyCodec() {
+        assertEquals(
+            "bv*[ext=webm]+ba[ext=webm]/b[ext=webm]/bv*+ba/b",
+            YtDlpArgs.video(template, VideoFormat.WEBM, "best").value("-f"),
+        )
+        for (height in listOf(1080, 720, 480, 360)) {
+            val args = YtDlpArgs.video(template, VideoFormat.WEBM, height.toString())
+            assertEquals(
+                "bv*[ext=webm][height<=$height]+ba[ext=webm]/b[ext=webm][height<=$height]/" +
+                    "bv*[height<=$height]+ba/b[height<=$height]",
+                args.value("-f"),
+            )
+            assertEquals("webm/mkv", args.value("--merge-output-format"))
+        }
     }
 
     @Test
-    fun audioPresetExtractsMp3() {
-        val args = YtDlpArgs.video(template, "audio")
+    fun unknownQualityFallsBackToBest() {
+        assertEquals("bv*+ba/b", YtDlpArgs.video(template, VideoFormat.MP4, "weird").value("-f"))
+        assertEquals(
+            "bv*[ext=webm]+ba[ext=webm]/b[ext=webm]/bv*+ba/b",
+            YtDlpArgs.video(template, VideoFormat.WEBM, "999").value("-f"),
+        )
+    }
+
+    @Test
+    fun mp3ExtractsAudioRegardlessOfQuality() {
+        for (quality in listOf("best", "720")) {
+            val args = YtDlpArgs.video(template, VideoFormat.MP3, quality)
+            assertTrue(args.has("-x"))
+            assertEquals("mp3", args.value("--audio-format"))
+            assertEquals("0", args.value("--audio-quality"))
+            assertFalse(args.has("-f"))
+            assertFalse(args.has("--merge-output-format"))
+            assertTrue(args.has("--no-playlist"))
+        }
+    }
+
+    @Test
+    fun m4aPicksM4aAudioAndConvertsToM4a() {
+        val args = YtDlpArgs.video(template, VideoFormat.M4A, "best")
+        assertEquals("ba[ext=m4a]/ba", args.value("-f"))
         assertTrue(args.has("-x"))
-        assertEquals("mp3", args.value("--audio-format"))
-        assertFalse(args.has("-f"))
+        assertEquals("m4a", args.value("--audio-format"))
+        assertEquals("0", args.value("--audio-quality"))
         assertFalse(args.has("--merge-output-format"))
-        assertTrue(args.has("--no-playlist"))
     }
 
     @Test
@@ -111,12 +147,12 @@ class YtDlpArgsTest {
     }
 
     @Test
-    fun availablePresetsRespectMaxHeight() {
-        assertEquals(listOf("best", "720", "480", "360", "audio"), VideoPresets.availableKeys(720))
-        assertEquals(listOf("best", "480", "360", "audio"), VideoPresets.availableKeys(600))
-        assertEquals(listOf("best", "audio"), VideoPresets.availableKeys(240))
-        assertEquals(listOf("best", "audio"), VideoPresets.availableKeys(0))
-        assertEquals(listOf("best", "1080", "720", "480", "360", "audio"), VideoPresets.availableKeys(2160))
-        assertEquals(listOf("best", "1080", "720", "480", "360", "audio"), VideoPresets.availableKeys(null))
+    fun availableQualitiesRespectMaxHeight() {
+        assertEquals(listOf("best", "720", "480", "360"), VideoPresets.availableKeys(720))
+        assertEquals(listOf("best", "480", "360"), VideoPresets.availableKeys(600))
+        assertEquals(listOf("best"), VideoPresets.availableKeys(240))
+        assertEquals(listOf("best"), VideoPresets.availableKeys(0))
+        assertEquals(listOf("best", "1080", "720", "480", "360"), VideoPresets.availableKeys(2160))
+        assertEquals(listOf("best", "1080", "720", "480", "360"), VideoPresets.availableKeys(null))
     }
 }

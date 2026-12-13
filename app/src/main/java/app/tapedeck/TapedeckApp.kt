@@ -6,6 +6,7 @@ import app.tapedeck.data.AppDatabase
 import app.tapedeck.data.Repository
 import app.tapedeck.engine.YtDlp
 import app.tapedeck.storage.Storage
+import app.tapedeck.ui.theme.ThemePreference
 import app.tapedeck.work.Scheduler
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 class TapedeckApp : Application() {
     private val engineFailureState = MutableStateFlow<String?>(null)
     private val warnMobileDataState = MutableStateFlow(true)
+    private val themePreferenceState = MutableStateFlow(ThemePreference.SYSTEM)
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -40,14 +42,23 @@ class TapedeckApp : Application() {
 
     val engineFailure: StateFlow<String?> = engineFailureState.asStateFlow()
     val warnMobileData: StateFlow<Boolean> = warnMobileDataState.asStateFlow()
+    val themePreference: StateFlow<ThemePreference> = themePreferenceState.asStateFlow()
 
     fun setWarnMobileData(enabled: Boolean) {
         getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_WARN_MOBILE_DATA, enabled).apply()
         warnMobileDataState.value = enabled
     }
 
+    fun setThemePreference(preference: ThemePreference) {
+        getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit().putString(KEY_THEME, preference.name).apply()
+        themePreferenceState.value = preference
+    }
+
     override fun onCreate() {
         super.onCreate()
+        themePreferenceState.value = ThemePreference.entries.firstOrNull {
+            it.name == getSharedPreferences(UI_PREFS, MODE_PRIVATE).getString(KEY_THEME, null)
+        } ?: ThemePreference.SYSTEM
         warnMobileDataState.value =
             getSharedPreferences(UI_PREFS, MODE_PRIVATE).getBoolean(KEY_WARN_MOBILE_DATA, true)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "tapedeck.db").build()
@@ -76,5 +87,6 @@ class TapedeckApp : Application() {
     companion object {
         const val UI_PREFS = "tapedeck_ui"
         private const val KEY_WARN_MOBILE_DATA = "warn_mobile_data"
+        private const val KEY_THEME = "theme"
     }
 }

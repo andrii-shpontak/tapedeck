@@ -14,4 +14,10 @@ class Converters {
 
     @TypeConverter
     fun stringToStatus(value: String): DownloadStatus = DownloadStatus.valueOf(value)
+
+    @TypeConverter
+    fun videoFormatToString(value: VideoFormat?): String? = value?.name
+
+    @TypeConverter
+    fun stringToVideoFormat(value: String?): VideoFormat? = value?.let { VideoFormat.valueOf(it) }
 }

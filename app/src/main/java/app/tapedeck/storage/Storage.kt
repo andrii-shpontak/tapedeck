@@ -68,7 +68,7 @@ class Storage(private val context: Context) {
         } else {
             Naming.uniqueFileName(fileName, existing.keys)
         }
-        val target = dir.createFile(mimeFor(finalName), finalName)
+        val target = dir.createFile(FileTypes.mimeFor(finalName), finalName)
             ?: throw StorageException("Не вдалося створити файл у вибраній теці")
         val output = try {
             context.contentResolver.openOutputStream(target.uri)
@@ -88,8 +88,10 @@ class Storage(private val context: Context) {
         return StoredFile(target.uri.toString(), target.name ?: finalName)
     }
 
+    // A file that is already gone counts as deleted so its row can still be cleaned up.
     fun deleteFile(uri: String): Boolean = try {
-        DocumentFile.fromSingleUri(context, Uri.parse(uri))?.delete() == true
+        val file = DocumentFile.fromSingleUri(context, Uri.parse(uri))
+        file != null && (!file.exists() || file.delete())
     } catch (e: Exception) {
         false
     }
@@ -177,15 +179,6 @@ class Storage(private val context: Context) {
             throw StorageException("Доступ до теки для завантажень втрачено")
         }
         return document
-    }
-
-    private fun mimeFor(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
-        "mp3" -> "audio/mpeg"
-        "m4a" -> "audio/mp4"
-        "mp4" -> "video/mp4"
-        "webm" -> "video/webm"
-        "mkv" -> "video/x-matroska"
-        else -> "application/octet-stream"
     }
 
     private companion object {

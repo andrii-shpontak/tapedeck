@@ -11,11 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -24,9 +21,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +36,10 @@ import app.tapedeck.R
 import app.tapedeck.data.DownloadEntity
 import app.tapedeck.data.DownloadStatus
 import kotlinx.coroutines.flow.Flow
-import androidx.compose.runtime.getValue
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 fun Context.readClipboardText(): String? {
     val manager = getSystemService(ClipboardManager::class.java) ?: return null
@@ -115,7 +115,6 @@ fun EngineFailureBanner(failure: String, modifier: Modifier = Modifier) {
 @Composable
 fun statusLabel(status: DownloadStatus): String = stringResource(
     when (status) {
-        DownloadStatus.DRAFT -> R.string.status_draft
         DownloadStatus.QUEUED -> R.string.status_queued
         DownloadStatus.RUNNING -> R.string.status_running
         DownloadStatus.DONE -> R.string.status_done
@@ -199,46 +198,19 @@ fun ErrorText(item: DownloadEntity, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun DownloadRow(
-    item: DownloadEntity,
-    onCancel: () -> Unit,
-    onRetry: () -> Unit,
-    onRemove: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                StatusChip(item.status)
-            }
-            DownloadProgress(item)
-            ErrorText(item)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (item.status == DownloadStatus.QUEUED || item.status == DownloadStatus.RUNNING) {
-                    IconButton(onClick = onCancel) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.action_cancel_download),
-                        )
-                    }
-                }
-                if (item.status == DownloadStatus.FAILED || item.status == DownloadStatus.CANCELLED) {
-                    IconButton(onClick = onRetry) {
-                        Icon(
-                            Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.action_retry),
-                        )
-                    }
-                }
-                TextButton(onClick = onRemove) { Text(stringResource(R.string.action_remove_from_list)) }
-            }
-        }
+fun sizeLabel(bytes: Long): String {
+    val size = sizeText(bytes)
+    return stringResource(if (size.gigabytes) R.string.size_gb else R.string.size_mb, size.number)
+}
+
+@Composable
+fun dayLabel(millis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val days = daysAgo(System.currentTimeMillis(), millis, zone)
+    return when {
+        days <= 0 -> stringResource(R.string.history_today)
+        days == 1L -> stringResource(R.string.history_yesterday)
+        else -> DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("uk"))
+            .format(Instant.ofEpochMilli(millis).atZone(zone))
     }
 }

@@ -39,14 +39,17 @@ data class DownloadEntity(
     val displayName: String,
     val artist: String? = null,
     val subfolder: String? = null,
+    val videoFormat: VideoFormat? = null,
     val videoQuality: String? = null,
-    val status: DownloadStatus = DownloadStatus.DRAFT,
+    val status: DownloadStatus = DownloadStatus.QUEUED,
     val progress: Float = 0f,
     val etaSeconds: Long? = null,
     val error: String? = null,
     val outputUri: String? = null,
     val outputFileName: String? = null,
+    val fileSizeBytes: Long? = null,
     val queuedAt: Long? = null,
+    val completedAt: Long? = null,
     val createdAt: Long,
 )
 
@@ -56,7 +59,14 @@ data class BookSummary(
     val author: String?,
     val total: Int,
     val done: Int,
-    val running: Int,
-    val queued: Int,
-    val failed: Int,
+)
+
+data class BookHistory(
+    val id: Long,
+    val name: String,
+    val author: String?,
+    val total: Int,
+    val done: Int,
+    val sizeBytes: Long,
+    val lastCompletedAt: Long,
 )
