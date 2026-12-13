@@ -22,9 +22,9 @@ object Naming {
 
     fun partDigits(partCount: Int): Int = maxOf(2, partCount.toString().length)
 
-    fun partFileName(position: Int, displayName: String, partCount: Int): String {
+    fun partFileName(position: Int, displayName: String, partCount: Int, extension: String = "mp3"): String {
         val number = position.toString().padStart(partDigits(partCount), '0')
-        return "$number - ${sanitizeFileName(displayName)}.mp3"
+        return "$number - ${sanitizeFileName(displayName)}.$extension"
     }
 
     fun fileName(displayName: String, extension: String): String =

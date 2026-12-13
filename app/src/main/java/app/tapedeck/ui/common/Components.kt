@@ -2,10 +2,18 @@ package app.tapedeck.ui.common
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -15,7 +23,6 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
@@ -26,6 +33,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -35,6 +46,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tapedeck.R
 import app.tapedeck.data.DownloadEntity
 import app.tapedeck.data.DownloadStatus
+import app.tapedeck.engine.SegmentFill
+import app.tapedeck.engine.StageProgress
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.ZoneId
@@ -155,32 +168,64 @@ fun StatusChip(status: DownloadStatus, modifier: Modifier = Modifier) {
     )
 }
 
-private fun formatEta(seconds: Long): String {
-    val minutes = seconds / 60
-    val rest = seconds % 60
-    return "$minutes:${rest.toString().padStart(2, '0')}"
-}
-
 @Composable
 fun DownloadProgress(item: DownloadEntity, modifier: Modifier = Modifier) {
     if (item.status != DownloadStatus.RUNNING) return
-    val percent = item.progress.toInt().coerceIn(0, 100)
+    val format = item.audioFormat ?: item.videoFormat?.audioFormat
+    val line = StageProgress.line(item.stage, format, item.progress, item.etaSeconds)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        LinearProgressIndicator(
-            progress = { (item.progress / 100f).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val eta = item.etaSeconds
+        SegmentedProgress(StageProgress.segments(line), Modifier.fillMaxWidth())
         Text(
-            text = if (eta != null) {
-                stringResource(R.string.progress_percent_eta, percent, formatEta(eta))
-            } else {
-                stringResource(R.string.progress_percent, percent)
-            },
+            text = LocalContext.current.resources.stageText(line, withEta = true),
             style = MaterialTheme.typography.bodySmall,
         )
     }
 }
+
+@Composable
+private fun SegmentedProgress(segments: List<SegmentFill>, modifier: Modifier = Modifier) {
+    val track = MaterialTheme.colorScheme.secondaryContainer
+    val fill = MaterialTheme.colorScheme.primary
+    val sliding = if (segments.any { it == SegmentFill.Indeterminate } && animationsEnabled()) {
+        rememberInfiniteTransition(label = "stage").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 1600, easing = FastOutSlowInEasing)),
+            label = "slide",
+        ).value
+    } else {
+        STATIC_SLIDE
+    }
+    Row(modifier = modifier.height(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (segment in segments) {
+            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+                val corner = CornerRadius(size.height / 2)
+                drawRoundRect(track, cornerRadius = corner)
+                when (segment) {
+                    SegmentFill.Empty -> Unit
+                    SegmentFill.Full -> drawRoundRect(fill, cornerRadius = corner)
+                    is SegmentFill.Partial ->
+                        drawRoundRect(fill, size = Size(size.width * segment.fraction, size.height), cornerRadius = corner)
+                    SegmentFill.Indeterminate -> {
+                        val width = size.width * SLIDE_WIDTH
+                        clipRect {
+                            drawRoundRect(
+                                fill,
+                                topLeft = Offset(-width + (size.width + width) * sliding, 0f),
+                                size = Size(width, size.height),
+                                cornerRadius = corner,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val SLIDE_WIDTH = 0.4f
+// Places the bar at 30% of the segment, as the preview does when animations are off.
+private const val STATIC_SLIDE = 0.5f
 
 @Composable
 fun ErrorText(item: DownloadEntity, modifier: Modifier = Modifier) {

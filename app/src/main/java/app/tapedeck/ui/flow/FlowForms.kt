@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tapedeck.R
+import app.tapedeck.data.AudioFormat
 import app.tapedeck.data.BookSummary
 import app.tapedeck.data.VideoFormat
 import app.tapedeck.engine.SizeEstimate
@@ -315,6 +318,7 @@ internal fun LazyListScope.bookForm(state: BookState, books: List<BookSummary>, 
         }
         BookMode.PLAYLIST -> playlistSection(FlowType.BOOK, state.playlist, vm, numberFrom = base + 1)
     }
+    item(key = "book-format") { AudioFormatCard(state.format, vm::setBookFormat) }
 }
 
 private fun LazyListScope.playlistSection(
@@ -418,6 +422,47 @@ internal fun LazyListScope.musicForm(state: MusicState, vm: NewDownloadViewModel
         }
         MusicMode.PLAYLIST -> playlistSection(FlowType.MUSIC, state.playlist, vm)
     }
+    item(key = "music-format") { AudioFormatCard(state.format, vm::setMusicFormat) }
+}
+
+@Composable
+private fun Mp3Warning() {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        Icon(
+            Icons.Filled.Schedule,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.audio_format_mp3_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun AudioFormatCard(selected: AudioFormat, onSelect: (AudioFormat) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.audio_format_label), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.audio_format_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ModeSwitch(
+                options = listOf(
+                    AudioFormat.M4A to R.string.audio_format_m4a,
+                    AudioFormat.MP3 to R.string.audio_format_mp3,
+                ),
+                selected = selected,
+                onSelect = onSelect,
+            )
+            if (selected == AudioFormat.MP3) Mp3Warning()
+        }
+    }
 }
 
 private fun videoFormatLabel(format: VideoFormat): Int = when (format) {
@@ -441,6 +486,7 @@ private fun FormatAndQuality(state: VideoState, qualities: List<String>, vm: New
                 )
             }
         }
+        if (state.format == VideoFormat.MP3) Mp3Warning()
     }
     if (!state.format.audioOnly) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

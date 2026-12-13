@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 class StorageException(message: String) : Exception(message)
 
@@ -60,7 +62,13 @@ class Storage(private val context: Context) {
         return dir
     }
 
-    fun store(dir: DocumentFile, source: File, fileName: String, overwrite: Boolean): StoredFile {
+    fun store(
+        dir: DocumentFile,
+        source: File,
+        fileName: String,
+        overwrite: Boolean,
+        onProgress: (percent: Float) -> Unit = {},
+    ): StoredFile {
         val existing = listChildren(dir)
         val finalName = if (overwrite) {
             existing[fileName]?.let { deleteFile(it.toString()) }
@@ -80,12 +88,29 @@ class Storage(private val context: Context) {
             throw StorageException("Не вдалося відкрити файл для запису")
         }
         try {
-            output.use { out -> source.inputStream().use { input -> input.copyTo(out) } }
+            output.use { out -> source.inputStream().use { input -> copyWithProgress(input, out, source.length(), onProgress) } }
         } catch (e: Exception) {
             target.delete()
             throw StorageException("Не вдалося скопіювати файл: ${e.message.orEmpty()}")
         }
         return StoredFile(target.uri.toString(), target.name ?: finalName)
+    }
+
+    private fun copyWithProgress(input: InputStream, out: OutputStream, total: Long, onProgress: (Float) -> Unit) {
+        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        var copied = 0L
+        var reported = -1
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            out.write(buffer, 0, read)
+            copied += read
+            val percent = if (total > 0) (copied * 100 / total).toInt() else 0
+            if (percent != reported) {
+                reported = percent
+                onProgress(percent.toFloat())
+            }
+        }
     }
 
     // A file that is already gone counts as deleted so its row can still be cleaned up.
@@ -184,5 +209,6 @@ class Storage(private val context: Context) {
     private companion object {
         const val PREFS = "tapedeck"
         const val KEY_ROOT = "root_uri"
+        const val COPY_BUFFER_BYTES = 64 * 1024
     }
 }

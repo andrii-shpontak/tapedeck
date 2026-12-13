@@ -1,6 +1,7 @@
 package app.tapedeck.engine
 
 import android.content.Context
+import app.tapedeck.data.DownloadStage
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
@@ -31,6 +32,8 @@ class YtDlp(
     private val appScope: CoroutineScope,
     private val hasRunningDownloads: suspend () -> Boolean,
 ) {
+    private val ffmpeg = FfmpegRunner(context)
+
     suspend fun probe(url: String, processId: String): ProbeResult = withContext(Dispatchers.IO) {
         val engineError = awaitEngine()
         if (engineError != null) {
@@ -51,9 +54,11 @@ class YtDlp(
         args: List<Arg>,
         outDir: File,
         processId: String,
-        onProgress: (Float, Long?) -> Unit,
+        reportPostProcessing: Boolean,
+        onProgress: (DownloadStage, Float, Long?) -> Unit,
     ): DownloadOutcome = coroutineScope {
-        val job = async(Dispatchers.IO) { runDownload(url, args, outDir, processId, onProgress) }
+        ffmpeg.clearCancelled(processId)
+        val job = async(Dispatchers.IO) { runDownload(url, args, outDir, processId, reportPostProcessing, onProgress) }
         try {
             job.await()
         } catch (e: CancellationException) {
@@ -62,8 +67,21 @@ class YtDlp(
         }
     }
 
+    suspend fun transcodeToMp3(
+        input: File,
+        output: File,
+        tags: AudioTags?,
+        processId: String,
+        onProgress: (percent: Float, etaSeconds: Long?) -> Unit,
+    ): DownloadOutcome {
+        val engineError = awaitEngine()
+        if (engineError != null) return DownloadOutcome.Failed("$MSG_ENGINE: $engineError".take(MAX_ERROR_LENGTH))
+        return ffmpeg.transcodeToMp3(input, output, tags, processId, onProgress)
+    }
+
     suspend fun cancel(downloadId: Long): Boolean = withContext(Dispatchers.IO) {
-        YoutubeDL.destroyProcessById(processId(downloadId))
+        val id = processId(downloadId)
+        ffmpeg.destroy(id) or YoutubeDL.destroyProcessById(id)
     }
 
     fun cancelProcess(processId: String) {
@@ -133,10 +151,17 @@ class YtDlp(
         args: List<Arg>,
         outDir: File,
         processId: String,
-        onProgress: (Float, Long?) -> Unit,
+        reportPostProcessing: Boolean,
+        onProgress: (DownloadStage, Float, Long?) -> Unit,
     ): DownloadOutcome = try {
-        YoutubeDL.execute(buildRequest(url, args), processId, false) { progress, eta, _ ->
-            if (progress >= 0f) onProgress(progress, if (eta >= 0) eta else null)
+        var postProcessing = false
+        YoutubeDL.execute(buildRequest(url, args), processId, false) { progress, eta, line ->
+            if (reportPostProcessing && !postProcessing && YtDlpOutput.isPostProcessing(line)) postProcessing = true
+            if (postProcessing) {
+                onProgress(DownloadStage.PROCESSING, 0f, null)
+            } else if (progress >= 0f) {
+                onProgress(DownloadStage.DOWNLOADING, progress, if (eta >= 0) eta else null)
+            }
         }
         val file = outDir.listFiles().orEmpty()
             .filter { it.isFile && IGNORED_SUFFIXES.none { suffix -> it.name.endsWith(suffix) } }

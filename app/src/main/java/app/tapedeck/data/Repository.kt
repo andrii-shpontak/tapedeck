@@ -78,7 +78,7 @@ class Repository(
     }
 
     // The book is created here, not earlier, so abandoning the flow leaves nothing behind.
-    suspend fun queueBookParts(target: BookTarget, drafts: List<PartDraft>): Int {
+    suspend fun queueBookParts(target: BookTarget, drafts: List<PartDraft>, format: AudioFormat): Int {
         if (drafts.isEmpty()) return 0
         val bookId = db.withTransaction<Long> {
             val id = when (target) {
@@ -98,6 +98,7 @@ class Repository(
                         url = draft.url,
                         sourceTitle = title.ifEmpty { null },
                         displayName = title.ifEmpty { Naming.FALLBACK_NAME },
+                        audioFormat = format,
                         status = DownloadStatus.QUEUED,
                         queuedAt = now + index,
                         createdAt = now,
@@ -186,7 +187,7 @@ class Repository(
         if (rows > 0) ytDlp.cancel(downloadId)
     }
 
-    suspend fun queueMusic(items: List<MusicDraft>, subfolder: String?): Int {
+    suspend fun queueMusic(items: List<MusicDraft>, subfolder: String?, format: AudioFormat): Int {
         val folder = subfolder?.trim()?.takeIf { it.isNotEmpty() }
         return insertQueued(items) { item, now ->
             DownloadEntity(
@@ -196,6 +197,7 @@ class Repository(
                 displayName = item.displayName.trim().ifEmpty { Naming.FALLBACK_NAME },
                 artist = item.artist?.trim()?.takeIf { it.isNotEmpty() },
                 subfolder = folder,
+                audioFormat = format,
                 status = DownloadStatus.QUEUED,
                 queuedAt = now,
                 createdAt = now,
@@ -212,6 +214,7 @@ class Repository(
                 displayName = item.displayName.trim().ifEmpty { Naming.FALLBACK_NAME },
                 videoFormat = format,
                 videoQuality = quality,
+                audioFormat = format.audioFormat,
                 status = DownloadStatus.QUEUED,
                 queuedAt = now,
                 createdAt = now,
@@ -268,7 +271,10 @@ class Repository(
             val parts = downloads.bookParts(bookId)
             val done = parts.filter { it.status == DownloadStatus.DONE && it.outputFileName != null }
             val current = done.mapNotNull { part -> part.outputFileName?.let { part.id to it } }
-            val desired = done.map { it.id to Naming.partFileName(it.position, it.displayName, parts.size) }
+            val desired = done.map { part ->
+                val extension = part.outputFileName?.substringAfterLast('.', "")?.ifEmpty { null }
+                part.id to Naming.partFileName(part.position, part.displayName, parts.size, extension ?: AudioFormat.MP3.extension)
+            }
             val plan = Naming.planRenames(current, desired)
             if (plan.isEmpty()) return@withContext
             val renamed = try {

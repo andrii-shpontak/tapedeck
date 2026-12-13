@@ -1,5 +1,6 @@
 package app.tapedeck.engine
 
+import app.tapedeck.data.AudioFormat
 import app.tapedeck.data.VideoFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,14 +15,15 @@ class YtDlpArgsTest {
     private fun List<Arg>.has(option: String): Boolean = any { it.option == option }
 
     @Test
-    fun bookPartArgs() {
-        val args = YtDlpArgs.bookPart(template, "Розділ 1", "Кобзар", "Шевченко", 3)
+    fun bookPartM4aRemuxesAndTagsInYtDlp() {
+        val args = YtDlpArgs.bookPart(template, "Розділ 1", "Кобзар", "Шевченко", 3, AudioFormat.M4A)
         assertTrue(args.has("--no-mtime"))
         assertTrue(args.has("--no-playlist"))
         assertTrue(args.has("--newline"))
         assertEquals(template, args.value("-o"))
+        assertEquals("bestaudio[ext=m4a]/bestaudio", args.value("-f"))
         assertTrue(args.has("-x"))
-        assertEquals("mp3", args.value("--audio-format"))
+        assertEquals("m4a", args.value("--audio-format"))
         assertEquals("0", args.value("--audio-quality"))
         assertTrue(args.has("--embed-metadata"))
         assertEquals(
@@ -32,38 +34,72 @@ class YtDlpArgsTest {
     }
 
     @Test
+    fun bookPartMp3OnlyDownloadsSoFfmpegCanConvert() {
+        val args = YtDlpArgs.bookPart(template, "Розділ 1", "Кобзар", "Шевченко", 3, AudioFormat.MP3)
+        assertEquals("bestaudio/best", args.value("-f"))
+        assertFalse(args.has("-x"))
+        assertFalse(args.has("--audio-format"))
+        assertFalse(args.has("--ppa"))
+        assertTrue(args.has("--embed-metadata"))
+        assertEquals(template, args.value("-o"))
+    }
+
+    @Test
+    fun bookTagsCarryEveryField() {
+        val tags = YtDlpArgs.bookTags("Розділ 1", "Кобзар", "Шевченко", 3)
+        assertEquals(
+            listOf("title=Розділ 1", "album=Кобзар", "track=3", "artist=Шевченко", "genre=Audiobook"),
+            tags.ffmpegFields(),
+        )
+    }
+
+    @Test
     fun bookPartOmitsArtistWhenAuthorMissing() {
-        val args = YtDlpArgs.bookPart(template, "A", "B", null, 1)
+        val args = YtDlpArgs.bookPart(template, "A", "B", null, 1, AudioFormat.M4A)
         assertFalse(args.value("--ppa").orEmpty().contains("artist"))
-        val blank = YtDlpArgs.bookPart(template, "A", "B", "  ", 1)
+        val blank = YtDlpArgs.bookPart(template, "A", "B", "  ", 1, AudioFormat.M4A)
         assertFalse(blank.value("--ppa").orEmpty().contains("artist"))
+        assertFalse(YtDlpArgs.bookTags("A", "B", "  ", 1).ffmpegFields().any { it.startsWith("artist") })
     }
 
     @Test
     fun bookPartQuotesApostrophes() {
-        val args = YtDlpArgs.bookPart(template, "It's", "B", null, 1)
+        val args = YtDlpArgs.bookPart(template, "It's", "B", null, 1, AudioFormat.M4A)
         assertTrue(args.value("--ppa").orEmpty().contains("title='It'\"'\"'s'"))
+        assertEquals("title=It's", YtDlpArgs.bookTags("It's", "B", null, 1).ffmpegFields().first())
     }
 
     @Test
     fun musicSplitsArtistFromName() {
-        val args = YtDlpArgs.music(template, "Океан Ельзи - Обійми", null)
+        val args = YtDlpArgs.music(template, "Океан Ельзи - Обійми", null, AudioFormat.M4A)
         assertEquals(
             "Metadata+ffmpeg_o:-metadata title='Обійми' -metadata artist='Океан Ельзи'",
             args.value("--ppa"),
         )
-        assertEquals("mp3", args.value("--audio-format"))
+        assertEquals("m4a", args.value("--audio-format"))
+    }
+
+    @Test
+    fun musicMp3DownloadsOnlyAndTagsGoToFfmpeg() {
+        val args = YtDlpArgs.music(template, "Океан Ельзи - Обійми", null, AudioFormat.MP3)
+        assertEquals("bestaudio/best", args.value("-f"))
+        assertFalse(args.has("-x"))
+        assertFalse(args.has("--ppa"))
+        assertEquals(
+            listOf("title=Обійми", "artist=Океан Ельзи"),
+            YtDlpArgs.musicTags("Океан Ельзи - Обійми", null).ffmpegFields(),
+        )
     }
 
     @Test
     fun musicWithoutArtistHasTitleOnly() {
-        val args = YtDlpArgs.music(template, "Просто назва", null)
+        val args = YtDlpArgs.music(template, "Просто назва", null, AudioFormat.M4A)
         assertEquals("Metadata+ffmpeg_o:-metadata title='Просто назва'", args.value("--ppa"))
     }
 
     @Test
     fun musicExplicitArtistWins() {
-        val args = YtDlpArgs.music(template, "A - B", "Хтось")
+        val args = YtDlpArgs.music(template, "A - B", "Хтось", AudioFormat.M4A)
         assertEquals(
             "Metadata+ffmpeg_o:-metadata title='A - B' -metadata artist='Хтось'",
             args.value("--ppa"),
@@ -72,7 +108,7 @@ class YtDlpArgsTest {
 
     @Test
     fun musicExplicitArtistMatchingPrefixDropsItFromTitle() {
-        val args = YtDlpArgs.music(template, "Океан Ельзи - Обійми", " океан ельзи ")
+        val args = YtDlpArgs.music(template, "Океан Ельзи - Обійми", " океан ельзи ", AudioFormat.M4A)
         assertEquals(
             "Metadata+ffmpeg_o:-metadata title='Обійми' -metadata artist='океан ельзи'",
             args.value("--ppa"),
@@ -117,13 +153,12 @@ class YtDlpArgsTest {
     }
 
     @Test
-    fun mp3ExtractsAudioRegardlessOfQuality() {
+    fun videoMp3OnlyDownloadsAudioRegardlessOfQuality() {
         for (quality in listOf("best", "720")) {
             val args = YtDlpArgs.video(template, VideoFormat.MP3, quality)
-            assertTrue(args.has("-x"))
-            assertEquals("mp3", args.value("--audio-format"))
-            assertEquals("0", args.value("--audio-quality"))
-            assertFalse(args.has("-f"))
+            assertEquals("bestaudio/best", args.value("-f"))
+            assertFalse(args.has("-x"))
+            assertFalse(args.has("--audio-format"))
             assertFalse(args.has("--merge-output-format"))
             assertTrue(args.has("--no-playlist"))
         }

@@ -111,37 +111,41 @@ interface DownloadDao {
     @Query("SELECT COUNT(*) FROM downloads WHERE status = 'RUNNING'")
     fun observeRunningCount(): Flow<Int>
 
-    @Query("UPDATE downloads SET status = 'QUEUED' WHERE status = 'RUNNING'")
+    @Query("UPDATE downloads SET status = 'QUEUED', stage = NULL WHERE status = 'RUNNING'")
     suspend fun resetRunning(): Int
 
     @Query(
-        "UPDATE downloads SET status = 'QUEUED', progress = 0, etaSeconds = NULL, error = NULL, " +
+        "UPDATE downloads SET status = 'QUEUED', stage = NULL, progress = 0, etaSeconds = NULL, error = NULL, " +
             "queuedAt = :queuedAt WHERE id = :id AND status IN ('FAILED', 'CANCELLED')",
     )
     suspend fun setQueued(id: Long, queuedAt: Long): Int
 
-    @Query("UPDATE downloads SET status = 'CANCELLED', etaSeconds = NULL WHERE id = :id AND status IN ('QUEUED', 'RUNNING')")
+    @Query("UPDATE downloads SET status = 'CANCELLED', stage = NULL, etaSeconds = NULL WHERE id = :id AND status IN ('QUEUED', 'RUNNING')")
     suspend fun cancelActive(id: Long): Int
 
-    @Query("UPDATE downloads SET status = 'RUNNING', progress = 0, etaSeconds = NULL, error = NULL WHERE id = :id AND status = 'QUEUED'")
+    @Query("UPDATE downloads SET status = 'RUNNING', stage = 'DOWNLOADING', progress = 0, etaSeconds = NULL, error = NULL " +
+            "WHERE id = :id AND status = 'QUEUED'")
     suspend fun markRunning(id: Long): Int
 
-    @Query("UPDATE downloads SET progress = :progress, etaSeconds = :etaSeconds WHERE id = :id AND status = 'RUNNING'")
-    suspend fun updateProgress(id: Long, progress: Float, etaSeconds: Long?): Int
+    @Query(
+        "UPDATE downloads SET stage = :stage, progress = :progress, etaSeconds = :etaSeconds " +
+            "WHERE id = :id AND status = 'RUNNING'",
+    )
+    suspend fun updateStage(id: Long, stage: DownloadStage, progress: Float, etaSeconds: Long?): Int
 
     @Query(
-        "UPDATE downloads SET status = 'DONE', progress = 100, etaSeconds = NULL, error = NULL, " +
+        "UPDATE downloads SET status = 'DONE', stage = NULL, progress = 100, etaSeconds = NULL, error = NULL, " +
             "outputUri = :uri, outputFileName = :fileName, fileSizeBytes = :sizeBytes, " +
             "completedAt = :completedAt WHERE id = :id AND status = 'RUNNING'",
     )
     suspend fun markDone(id: Long, uri: String, fileName: String, sizeBytes: Long, completedAt: Long): Int
 
-    @Query("UPDATE downloads SET status = 'FAILED', etaSeconds = NULL, error = :error WHERE id = :id AND status = 'RUNNING'")
+    @Query("UPDATE downloads SET status = 'FAILED', stage = NULL, etaSeconds = NULL, error = :error WHERE id = :id AND status = 'RUNNING'")
     suspend fun markFailed(id: Long, error: String): Int
 
-    @Query("UPDATE downloads SET status = 'QUEUED', progress = 0, etaSeconds = NULL WHERE id = :id AND status = 'RUNNING'")
+    @Query("UPDATE downloads SET status = 'QUEUED', stage = NULL, progress = 0, etaSeconds = NULL WHERE id = :id AND status = 'RUNNING'")
     suspend fun requeueRunning(id: Long): Int
 
-    @Query("UPDATE downloads SET status = 'CANCELLED', etaSeconds = NULL WHERE id = :id AND status = 'RUNNING'")
+    @Query("UPDATE downloads SET status = 'CANCELLED', stage = NULL, etaSeconds = NULL WHERE id = :id AND status = 'RUNNING'")
     suspend fun markCancelledIfRunning(id: Long): Int
 }

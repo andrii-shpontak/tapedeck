@@ -8,20 +8,25 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import app.tapedeck.TapedeckApp
 import app.tapedeck.R
+import app.tapedeck.data.AudioFormat
 import app.tapedeck.data.BookDao
 import app.tapedeck.data.DownloadDao
 import app.tapedeck.data.DownloadEntity
 import app.tapedeck.data.DownloadKind
+import app.tapedeck.data.DownloadStage
 import app.tapedeck.data.DownloadStatus
 import app.tapedeck.data.VideoFormat
 import app.tapedeck.engine.Arg
+import app.tapedeck.engine.AudioTags
 import app.tapedeck.engine.DownloadOutcome
+import app.tapedeck.engine.StageProgress
 import app.tapedeck.engine.VideoPresets
 import app.tapedeck.engine.YtDlp
 import app.tapedeck.engine.YtDlpArgs
 import app.tapedeck.storage.Naming
 import app.tapedeck.storage.StorageException
 import app.tapedeck.storage.StoredFile
+import app.tapedeck.ui.common.stageText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -37,7 +42,11 @@ class DownloadWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
 
-    private data class Progress(val percent: Float, val eta: Long?)
+    private data class StageUpdate(val stage: DownloadStage, val percent: Float?, val eta: Long?)
+
+    private class Plan(val args: List<Arg>, val audioFormat: AudioFormat?, val tags: AudioTags?) {
+        val transcodeToMp3: Boolean get() = audioFormat == AudioFormat.MP3
+    }
 
     private data class Target(val dir: List<String>, val fileName: String, val overwrite: Boolean)
 
@@ -83,17 +92,25 @@ class DownloadWorker(
         var keepPartial = false
         try {
             val template = File(outDir, "%(id)s.%(ext)s").absolutePath
-            val args = argsFor(books, item, template)
-            if (args == null) {
+            val plan = planFor(books, item, template)
+            if (plan == null) {
                 downloads.markFailed(item.id, "Книгу не знайдено")
                 return
             }
-            updateForeground(item.displayName, 0)
-            val outcome = download(app, downloads, item, args, outDir)
-            when (outcome) {
-                is DownloadOutcome.Success -> finish(app, downloads, books, item, outcome.file)
-                is DownloadOutcome.Failed -> downloads.markFailed(item.id, outcome.message.take(500))
-                DownloadOutcome.Cancelled -> downloads.markCancelledIfRunning(item.id)
+            coroutineScope {
+                val updates = Channel<StageUpdate>(Channel.CONFLATED)
+                val collector = launch { collectUpdates(downloads, item, plan, updates) }
+                try {
+                    val report: (StageUpdate) -> Unit = { updates.trySend(it) }
+                    when (val outcome = downloadAndConvert(app, downloads, item, plan, outDir, report)) {
+                        is DownloadOutcome.Success -> finish(app, downloads, books, item, outcome.file, report)
+                        is DownloadOutcome.Failed -> downloads.markFailed(item.id, outcome.message.take(500))
+                        DownloadOutcome.Cancelled -> downloads.markCancelledIfRunning(item.id)
+                    }
+                } finally {
+                    updates.close()
+                    collector.join()
+                }
             }
         } catch (e: CancellationException) {
             // Interrupted by the system rather than the user: keep the partial file so yt-dlp can resume it.
@@ -114,42 +131,59 @@ class DownloadWorker(
         }
     }
 
-    private suspend fun download(
+    private suspend fun collectUpdates(
+        downloads: DownloadDao,
+        item: DownloadEntity,
+        plan: Plan,
+        updates: Channel<StageUpdate>,
+    ) {
+        var lastNotified = 0L
+        var lastWritten = 0L
+        var lastStage: DownloadStage? = null
+        var unwritten: StageUpdate? = null
+        for (update in updates) {
+            val now = SystemClock.elapsedRealtime()
+            val stageChanged = update.stage != lastStage
+            if (stageChanged || now - lastWritten >= PROGRESS_WRITE_INTERVAL_MS) {
+                lastWritten = now
+                lastStage = update.stage
+                unwritten = null
+                downloads.updateStage(item.id, update.stage, update.percent ?: StageProgress.UNKNOWN_PROGRESS, update.eta)
+            } else {
+                unwritten = update
+            }
+            if (stageChanged || now - lastNotified >= NOTIFY_INTERVAL_MS) {
+                lastNotified = now
+                val line = StageProgress.line(update.stage, plan.audioFormat, update.percent ?: StageProgress.UNKNOWN_PROGRESS, update.eta)
+                updateForeground(applicationContext.resources.stageText(line, withEta = false), line.percent)
+            }
+        }
+        unwritten?.let { downloads.updateStage(item.id, it.stage, it.percent ?: StageProgress.UNKNOWN_PROGRESS, it.eta) }
+    }
+
+    private suspend fun downloadAndConvert(
         app: TapedeckApp,
         downloads: DownloadDao,
         item: DownloadEntity,
-        args: List<Arg>,
+        plan: Plan,
         outDir: File,
-    ): DownloadOutcome = coroutineScope {
-        val updates = Channel<Progress>(Channel.CONFLATED)
-        val collector = launch {
-            var lastNotified = 0L
-            var lastWritten = 0L
-            var unwritten: Progress? = null
-            for (update in updates) {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastWritten >= PROGRESS_WRITE_INTERVAL_MS) {
-                    lastWritten = now
-                    unwritten = null
-                    downloads.updateProgress(item.id, update.percent, update.eta)
-                } else {
-                    unwritten = update
-                }
-                if (now - lastNotified >= NOTIFY_INTERVAL_MS) {
-                    lastNotified = now
-                    updateForeground(item.displayName, update.percent.toInt())
-                }
-            }
-            unwritten?.let { downloads.updateProgress(item.id, it.percent, it.eta) }
+        report: (StageUpdate) -> Unit,
+    ): DownloadOutcome {
+        val processId = YtDlp.processId(item.id)
+        report(StageUpdate(DownloadStage.DOWNLOADING, 0f, null))
+        val downloaded = app.ytDlp.download(item.url, plan.args, outDir, processId, !plan.transcodeToMp3) { stage, percent, eta ->
+            report(StageUpdate(stage, percent, eta))
         }
-        try {
-            app.ytDlp.download(item.url, args, outDir, YtDlp.processId(item.id)) { percent, eta ->
-                updates.trySend(Progress(percent, eta))
-            }
-        } finally {
-            updates.close()
-            collector.join()
+        if (downloaded !is DownloadOutcome.Success || !plan.transcodeToMp3) return downloaded
+        // A cancel between the two processes leaves nothing to kill, so the row is checked before FFmpeg starts.
+        if (downloads.get(item.id)?.status != DownloadStatus.RUNNING) return DownloadOutcome.Cancelled
+        report(StageUpdate(DownloadStage.PROCESSING, null, null))
+        val output = File(outDir, TRANSCODE_OUTPUT)
+        val converted = app.ytDlp.transcodeToMp3(downloaded.file, output, plan.tags, processId) { percent, eta ->
+            report(StageUpdate(DownloadStage.PROCESSING, percent, eta))
         }
+        if (converted is DownloadOutcome.Success) downloaded.file.delete()
+        return converted
     }
 
     private suspend fun finish(
@@ -158,6 +192,7 @@ class DownloadWorker(
         books: BookDao,
         item: DownloadEntity,
         file: File,
+        report: (StageUpdate) -> Unit,
     ) {
         // A cancellation between the copy and the DB update would leave an orphan file or a stuck row.
         withContext(NonCancellable) {
@@ -172,7 +207,7 @@ class DownloadWorker(
                         downloads.markFailed(item.id, "Книгу не знайдено")
                         return@withLock
                     }
-                    if (storeAndMarkDone(app, downloads, fresh, target, file)) {
+                    if (storeAndMarkDone(app, downloads, fresh, target, file, report)) {
                         app.repository.renumberBookLocked(bookId)
                     }
                 }
@@ -185,7 +220,7 @@ class DownloadWorker(
                     downloads.markFailed(item.id, "Теку для завантажень не знайдено")
                     return@withContext
                 }
-                storeAndMarkDone(app, downloads, fresh, target, file)
+                storeAndMarkDone(app, downloads, fresh, target, file, report)
             }
         }
     }
@@ -196,11 +231,15 @@ class DownloadWorker(
         item: DownloadEntity,
         target: Target,
         file: File,
+        report: (StageUpdate) -> Unit,
     ): Boolean {
+        report(StageUpdate(DownloadStage.SAVING, 0f, null))
         val stored: StoredFile = try {
             withContext(Dispatchers.IO) {
                 val dir = app.storage.ensureDir(target.dir)
-                app.storage.store(dir, file, target.fileName, target.overwrite)
+                app.storage.store(dir, file, target.fileName, target.overwrite) { percent ->
+                    report(StageUpdate(DownloadStage.SAVING, percent, null))
+                }
             }
         } catch (e: StorageException) {
             downloads.markFailed(item.id, e.message.orEmpty().take(500))
@@ -214,19 +253,37 @@ class DownloadWorker(
         return true
     }
 
-    private suspend fun argsFor(books: BookDao, item: DownloadEntity, template: String): List<Arg>? =
+    private suspend fun planFor(books: BookDao, item: DownloadEntity, template: String): Plan? =
         when (item.kind) {
             DownloadKind.BOOK_PART -> {
                 val book = item.bookId?.let { books.get(it) }
                 if (book == null) {
                     null
                 } else {
-                    YtDlpArgs.bookPart(template, item.displayName, book.name, book.author, item.position)
+                    val format = item.audioFormat ?: AudioFormat.MP3
+                    Plan(
+                        args = YtDlpArgs.bookPart(template, item.displayName, book.name, book.author, item.position, format),
+                        audioFormat = format,
+                        tags = YtDlpArgs.bookTags(item.displayName, book.name, book.author, item.position),
+                    )
                 }
             }
-            DownloadKind.MUSIC -> YtDlpArgs.music(template, item.displayName, item.artist)
-            DownloadKind.VIDEO ->
-                YtDlpArgs.video(template, item.videoFormat ?: VideoFormat.MP4, item.videoQuality ?: VideoPresets.BEST)
+            DownloadKind.MUSIC -> {
+                val format = item.audioFormat ?: AudioFormat.MP3
+                Plan(
+                    args = YtDlpArgs.music(template, item.displayName, item.artist, format),
+                    audioFormat = format,
+                    tags = YtDlpArgs.musicTags(item.displayName, item.artist),
+                )
+            }
+            DownloadKind.VIDEO -> {
+                val videoFormat = item.videoFormat ?: VideoFormat.MP4
+                Plan(
+                    args = YtDlpArgs.video(template, videoFormat, item.videoQuality ?: VideoPresets.BEST),
+                    audioFormat = item.audioFormat ?: videoFormat.audioFormat,
+                    tags = null,
+                )
+            }
         }
 
     private suspend fun targetFor(
@@ -240,7 +297,12 @@ class DownloadWorker(
             if (book == null) {
                 null
             } else {
-                val fileName = Naming.partFileName(item.position, item.displayName, downloads.partCount(book.id))
+                val fileName = Naming.partFileName(
+                    item.position,
+                    item.displayName,
+                    downloads.partCount(book.id),
+                    audioExtension(item),
+                )
                 Target(
                     dir = listOf(Naming.AUDIOBOOKS_DIR, book.folderName),
                     fileName = fileName,
@@ -252,16 +314,22 @@ class DownloadWorker(
             val subfolder = item.subfolder?.takeIf { it.isNotBlank() }?.let { Naming.sanitizeFileName(it) }
             Target(
                 dir = listOfNotNull(Naming.MUSIC_DIR, subfolder),
-                fileName = Naming.fileName(item.displayName, "mp3"),
+                fileName = Naming.fileName(item.displayName, audioExtension(item)),
                 overwrite = false,
             )
         }
         DownloadKind.VIDEO -> Target(
             dir = listOf(Naming.VIDEO_DIR),
-            fileName = Naming.fileName(item.displayName, file.extension.lowercase().ifEmpty { fallbackExtension(item) }),
+            fileName = Naming.fileName(
+                item.displayName,
+                // The transcoded file keeps a .part name, so audio-only rows take the extension from their format.
+                item.audioFormat?.extension ?: file.extension.lowercase().ifEmpty { fallbackExtension(item) },
+            ),
             overwrite = false,
         )
     }
+
+    private fun audioExtension(item: DownloadEntity): String = (item.audioFormat ?: AudioFormat.MP3).extension
 
     private fun fallbackExtension(item: DownloadEntity): String =
         (item.videoFormat ?: VideoFormat.MP4).name.lowercase()
@@ -285,5 +353,6 @@ class DownloadWorker(
     private companion object {
         const val NOTIFY_INTERVAL_MS = 1000L
         const val PROGRESS_WRITE_INTERVAL_MS = 500L
+        const val TRANSCODE_OUTPUT = "audio.mp3.part"
     }
 }

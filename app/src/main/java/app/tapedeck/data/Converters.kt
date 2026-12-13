@@ -20,4 +20,16 @@ class Converters {
 
     @TypeConverter
     fun stringToVideoFormat(value: String?): VideoFormat? = value?.let { VideoFormat.valueOf(it) }
+
+    @TypeConverter
+    fun audioFormatToString(value: AudioFormat?): String? = value?.name
+
+    @TypeConverter
+    fun stringToAudioFormat(value: String?): AudioFormat? = value?.let { AudioFormat.valueOf(it) }
+
+    @TypeConverter
+    fun stageToString(value: DownloadStage?): String? = value?.name
+
+    @TypeConverter
+    fun stringToStage(value: String?): DownloadStage? = value?.let { DownloadStage.valueOf(it) }
 }

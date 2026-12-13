@@ -68,6 +68,7 @@ class NamingTest {
         assertEquals("03 - Розділ.mp3", Naming.partFileName(3, "Розділ", 9))
         assertEquals("007 - Розділ.mp3", Naming.partFileName(7, "Розділ", 120))
         assertEquals("12 - ab.mp3", Naming.partFileName(12, "a/b", 20))
+        assertEquals("03 - Розділ.m4a", Naming.partFileName(3, "Розділ", 9, "m4a"))
     }
 
     @Test

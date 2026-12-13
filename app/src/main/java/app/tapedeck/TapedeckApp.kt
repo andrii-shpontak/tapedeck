@@ -3,6 +3,7 @@ package app.tapedeck
 import android.app.Application
 import androidx.room.Room
 import app.tapedeck.data.AppDatabase
+import app.tapedeck.data.MIGRATION_1_2
 import app.tapedeck.data.Repository
 import app.tapedeck.engine.YtDlp
 import app.tapedeck.storage.Storage
@@ -61,7 +62,9 @@ class TapedeckApp : Application() {
         } ?: ThemePreference.SYSTEM
         warnMobileDataState.value =
             getSharedPreferences(UI_PREFS, MODE_PRIVATE).getBoolean(KEY_WARN_MOBILE_DATA, true)
-        database = Room.databaseBuilder(this, AppDatabase::class.java, "tapedeck.db").build()
+        database = Room.databaseBuilder(this, AppDatabase::class.java, "tapedeck.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
         storage = Storage(this)
         scheduler = Scheduler(this)
         engineReady = appScope.async(Dispatchers.IO) { initEngine() }
